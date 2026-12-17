@@ -30,7 +30,7 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
       coalesce((select sum(case when meia then 0.5 else 1 end) from colaborador_dias where data = ${dia} and not a_confirmar), 0)::float as diarias_hoje,
       (select count(*) from colaborador_dias where a_confirmar and acerto_id is null)::int as azuis,
       coalesce((select sum(greatest(saldo, 0)) from v_colaboradores where ativo), 0) as a_pagar,
-      coalesce((select sum(quantidade) from maquina_usos where data = ${dia}), 0)::float as horas_hoje,
+      coalesce((select sum(quantidade) from maquina_usos where data = ${dia} and cobranca = 'hora'), 0)::float as horas_hoje,
       (select count(distinct maquina_id) from maquina_usos where data = ${dia})::int as maquinas_hoje`;
 
   return (
@@ -47,7 +47,7 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
         {pode(eu.papel, "marcarAlimentacao") && (
           <Link href="/alimentacao" className={classeBotao()}>
             <UtensilsCrossed className="h-4 w-4" />
-            Marcar a comida
+            Presença e comida
           </Link>
         )}
         {pode(eu.papel, "lancarDiarias") && (
@@ -66,7 +66,7 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Cartao>
-          <Cabecalho icone={<UtensilsCrossed className="h-5 w-5 text-marca-600" />} titulo="Alimentação" />
+          <Cabecalho icone={<UtensilsCrossed className="h-5 w-5 text-marca-600" />} titulo="Presença e comida" />
           <div className="grid grid-cols-2 gap-3">
             <Numero href="/alimentacao" valor={String(n.quentinhas_hoje)} texto="quentinhas hoje" />
             <Numero href="/alimentacao?aba=mes" valor={String(n.quentinhas_mes)} texto={`no mês · ${formatarDinheiro(n.comida_mes)}`} />
@@ -88,7 +88,7 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
           <Cabecalho icone={<Tractor className="h-5 w-5 text-marca-600" />} titulo="Máquinas" />
           <div className="grid grid-cols-2 gap-3">
             <Numero href="/maquinas" valor={String(n.maquinas_hoje)} texto="trabalharam hoje" />
-            <Numero href="/maquinas" valor={formatarNumero(n.horas_hoje)} texto="horas/km hoje" />
+            <Numero href="/maquinas" valor={formatarNumero(n.horas_hoje)} texto="horas de trator hoje" />
           </div>
         </Cartao>
       </div>

@@ -11,7 +11,7 @@ export default async function ValorRefeicaoPage() {
   const [{ valor_refeicao }] = await sql<{ valor_refeicao: number }[]>`select valor_refeicao from alimentacao_config where id = 1`;
   return (
     <>
-      <Voltar href="/alimentacao">Alimentação</Voltar>
+      <Voltar href="/alimentacao">Presença e comida</Voltar>
       <Titulo>Valor da quentinha</Titulo>
       <Cartao className="max-w-xl">
         <Assistente acao={salvarValorRefeicao} textoBotao="Salvar valor" comecarNaConferencia>

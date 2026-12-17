@@ -229,7 +229,12 @@ export function DiaDaComida({
 
       {escolhendo && (
         <Gaveta titulo={escolhendo.titulo} aoFechar={() => setEscolhendo(null)}>
-          <p className="mb-3 text-sm text-stone-600">Em que setor trabalhou hoje?</p>
+          <p className="mb-3 text-sm text-stone-600">Em que plantação (setor) trabalhou hoje?</p>
+          {setores.length === 0 && (
+            <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              Nenhuma plantação cadastrada. Cadastre em Setores (plantações) e volte aqui.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {setores.map((s) => (
               <button

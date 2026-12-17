@@ -6,6 +6,7 @@ export const PODE = {
 
   // ── Setores ──
   verSetores: ["admin", "financeiro", "encarregado", "visualizador"],
+  // cadastro da plantação e os outros gastos dela
   gerenciarSetores: ["admin", "financeiro"],
 
   // ── Colaboradores ──
@@ -28,6 +29,13 @@ export const PODE = {
   lancarUsoMaquina: ["admin", "financeiro", "encarregado"],
   // cadastro, valor da hora e despesas (combustível, manutenção…)
   gerenciarMaquinas: ["admin", "financeiro"],
+
+  // ── Insumos (semente, adubo, ureia, defensivo, combustível) ──
+  verInsumos: ["admin", "financeiro", "encarregado", "visualizador"],
+  // tirar do depósito para a plantação (sem ver preço)
+  lancarInsumo: ["admin", "financeiro", "encarregado"],
+  // cadastro e compra (entrada com preço)
+  gerenciarInsumos: ["admin", "financeiro"],
 } satisfies Record<string, readonly Papel[]>;
 
 export type Permissao = keyof typeof PODE;

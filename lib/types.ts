@@ -20,6 +20,15 @@ export type Usuario = {
 
 export type Setor = { id: string; nome: string; ativo: boolean };
 
+/** O setor é a plantação (migration 0005): "ARROZ NO MARQUINHO". */
+export type Plantacao = Setor & {
+  cultura: string | null;
+  area_ha: number | null;
+  safra: string | null;
+  data_plantio: string | null;
+  observacoes: string | null;
+};
+
 // ── Colaboradores (migration 0002) ─────────────────────────────────────────
 
 export const TIPOS_COLABORADOR = ["diarista", "empreiteiro", "clt"] as const;
@@ -125,6 +134,10 @@ export type Refeicao = {
 
 export type ControleMaquina = "horimetro" | "km" | "nenhum";
 
+/** Como a máquina é cobrada da plantação (migration 0005). */
+export const COBRANCAS = ["hora", "km", "hectare", "tonelada", "percentual"] as const;
+export type Cobranca = (typeof COBRANCAS)[number];
+
 export type Maquina = {
   id: string;
   nome: string;
@@ -136,7 +149,10 @@ export type Maquina = {
   identificacao: string | null;
   controle: ControleMaquina;
   leitura_inicial: number;
-  valor_hora: number;
+  cobranca: Cobranca;
+  valor_hora: number; // valor de cada unidade da cobrança (hora, km, hectare, tonelada)
+  percentual: number | null; // colheitadeira: a parte do que colhe (18)
+  sacos_por_graneleiro: number | null;
   setor_id: string | null;
   observacoes: string | null;
   ativo: boolean;
@@ -153,10 +169,15 @@ export type UsoMaquina = {
   operador_nome: string | null;
   leitura_inicial: number | null;
   leitura_final: number | null;
-  quantidade: number;
-  valor_hora: number;
+  quantidade: number; // horas, km, hectares, toneladas ou sacos colhidos
+  valor_hora: number; // valor de cada unidade (colheitadeira: preço da saca × %)
   custo: number;
   descricao: string | null;
+  cobranca: Cobranca;
+  graneleiros: number | null;
+  sacos_por_graneleiro: number | null;
+  percentual: number | null;
+  preco_saca: number | null;
 };
 
 export type DespesaMaquina = {
@@ -169,4 +190,45 @@ export type DespesaMaquina = {
   fornecedor: string | null;
   litros: number | null;
   leitura: number | null;
+};
+
+// ── Insumos (migration 0005) ───────────────────────────────────────────────
+
+export const CATEGORIAS_INSUMO = ["semente", "adubo", "ureia", "defensivo", "combustivel", "outro"] as const;
+export type CategoriaInsumo = (typeof CATEGORIAS_INSUMO)[number];
+
+export type Insumo = {
+  id: string;
+  nome: string;
+  categoria: CategoriaInsumo;
+  unidade: string;
+  observacoes: string | null;
+  ativo: boolean;
+};
+
+/** Linha da view v_insumos: o saldo e o preço médio das compras. */
+export type InsumoComSaldo = Insumo & { saldo: number; entrou: number; saiu: number; preco_medio: number };
+
+export type MovimentoInsumo = {
+  id: string;
+  insumo_id: string;
+  tipo: "entrada" | "saida";
+  data: string;
+  quantidade: number;
+  valor_unitario: number;
+  valor_total: number;
+  setor_id: string | null;
+  maquina_id: string | null;
+  fornecedor: string | null;
+  descricao: string | null;
+};
+
+export type GastoPlantacao = {
+  id: string;
+  setor_id: string;
+  data: string;
+  categoria: string;
+  descricao: string | null;
+  valor: number;
+  fornecedor: string | null;
 };

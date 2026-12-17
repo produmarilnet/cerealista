@@ -14,7 +14,7 @@ export default async function NovaPessoaPage() {
     order by c.nome`;
   return (
     <>
-      <Voltar href="/alimentacao">Alimentação</Voltar>
+      <Voltar href="/alimentacao">Presença e comida</Voltar>
       <Titulo>Pessoa na lista da comida</Titulo>
       <Cartao className="max-w-xl">
         <Assistente acao={salvarPessoa.bind(null, null)} textoBotao="Pôr na lista">

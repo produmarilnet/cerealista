@@ -4,7 +4,7 @@ import { Fuel, Pencil, Timer } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { pode } from "@/lib/permissoes";
-import { NOME_CONTROLE, textoLeitura, textoQuantidade, unidade } from "@/lib/maquinas";
+import { NOME_CONTROLE, textoCobranca, textoColheita, textoLeitura, textoQuantidade, unidadeCobranca } from "@/lib/maquinas";
 import { listarSetores, nomesDosSetores } from "@/lib/setores";
 import type { DespesaMaquina, MaquinaComLeitura, UsoMaquina } from "@/lib/types";
 import { formatarData, formatarDinheiro, formatarNumero, hoje, limitesDoMes } from "@/lib/utils";
@@ -29,7 +29,7 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
     listarSetores(),
   ]);
   const nomeSetor = nomesDosSetores(setores);
-  const un = unidade(m.controle);
+  const un = unidadeCobranca(m.cobranca);
 
   const horas = usos.reduce((s, u) => s + u.quantidade, 0);
   const custoHoras = usos.reduce((s, u) => s + u.custo, 0);
@@ -37,7 +37,7 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
   const litros = despesas.reduce((s, d) => s + (d.litros ?? 0), 0);
   const porSetor = new Map<string, { q: number; custo: number }>();
   for (const u of usos) {
-    const nome = (u.setor_id && nomeSetor.get(u.setor_id)) || "SEM SETOR";
+    const nome = (u.setor_id && nomeSetor.get(u.setor_id)) || "SEM PLANTAÇÃO";
     const atual = porSetor.get(nome) ?? { q: 0, custo: 0 };
     porSetor.set(nome, { q: atual.q + u.quantidade, custo: atual.custo + u.custo });
   }
@@ -77,7 +77,7 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
             m.identificacao,
             NOME_CONTROLE[m.controle],
             m.setor_id && nomeSetor.get(m.setor_id),
-            verGasto && m.valor_hora > 0 && `${formatarDinheiro(m.valor_hora)} por ${un === "km" ? "km" : "hora"}`,
+            verGasto && textoCobranca(m),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -98,7 +98,7 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
             {pode(eu.papel, "lancarUsoMaquina") && (
               <Link href={`/maquinas/${m.id}/uso`} className={classeBotao()}>
                 <Timer className="h-4 w-4" />
-                Lançar uso
+                {m.cobranca === "percentual" ? "Lançar colheita" : "Lançar uso"}
               </Link>
             )}
             {verGasto && (
@@ -112,22 +112,22 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Numero rotulo="Trabalhou" valor={textoQuantidade(horas, m.controle)} />
-        {verGasto && <Numero rotulo="Custo para os setores" valor={formatarDinheiro(custoHoras)} />}
+        <Numero rotulo={m.cobranca === "percentual" ? "Colheu" : "Trabalhou"} valor={textoQuantidade(horas, m.cobranca)} />
+        {verGasto && <Numero rotulo="Custo para as plantações" valor={formatarDinheiro(custoHoras)} />}
         {verGasto && <Numero rotulo="Gastos do mês" valor={formatarDinheiro(gastos)} />}
         {verGasto && litros > 0 && (
-          <Numero rotulo="Combustível" valor={`${formatarNumero(litros)} L`} detalhe={horas > 0 ? `${formatarNumero(litros / horas, 2)} L por ${un}` : undefined} />
+          <Numero rotulo="Combustível" valor={`${formatarNumero(litros)} L`} detalhe={horas > 0 && (m.cobranca === "hora" || m.cobranca === "km") ? `${formatarNumero(litros / horas, 2)} L por ${un}` : undefined} />
         )}
       </div>
 
       {porSetor.size > 0 && (
         <Cartao className="mb-4">
-          <h2 className="mb-2 font-semibold">Por setor</h2>
+          <h2 className="mb-2 font-semibold">Por plantação</h2>
           <ul className="divide-y divide-stone-100 text-sm">
             {Array.from(porSetor.entries()).map(([nome, v]) => (
               <li key={nome} className="flex gap-3 py-2">
                 <span className="flex-1">{nome}</span>
-                <span className="text-stone-600">{textoQuantidade(v.q, m.controle)}</span>
+                <span className="text-stone-600">{textoQuantidade(v.q, m.cobranca)}</span>
                 {verGasto && <span className="w-24 text-right">{formatarDinheiro(v.custo)}</span>}
               </li>
             ))}
@@ -145,7 +145,7 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
               <li key={u.id} className="flex items-start gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <div>
-                    {formatarData(u.data)} · <strong>{textoQuantidade(u.quantidade, m.controle)}</strong>
+                    {formatarData(u.data)} · <strong>{textoQuantidade(u.quantidade, u.cobranca)}</strong>
                     {u.setor_id && <span className="text-stone-500"> · {nomeSetor.get(u.setor_id)}</span>}
                     {u.operador_nome && <span className="text-stone-500"> · {u.operador_nome}</span>}
                   </div>
@@ -154,8 +154,10 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
                       {textoLeitura(u.leitura_inicial, m.controle)} → {textoLeitura(u.leitura_final, m.controle)}
                     </div>
                   )}
+                  {u.cobranca === "percentual" && <div className="text-xs text-stone-500">{textoColheita(u)}</div>}
                   {u.descricao && <div className="text-stone-600">{u.descricao}</div>}
                 </div>
+                {verGasto && <span className="font-medium">{formatarDinheiro(u.custo)}</span>}
                 {pode(eu.papel, "lancarUsoMaquina") && (
                   <BotaoAcao acao={excluirUso.bind(null, m.id, u.id)} variante="fantasma" className="h-8 px-2 text-xs" confirmar="Apagar esse uso?">
                     Apagar

@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { pode } from "@/lib/permissoes";
-import { textoLeitura, textoQuantidade } from "@/lib/maquinas";
+import { textoCobranca, textoLeitura, textoQuantidade } from "@/lib/maquinas";
 import { listarSetores, nomesDosSetores } from "@/lib/setores";
 import type { MaquinaComLeitura } from "@/lib/types";
 import { formatarData, formatarDinheiro, hoje, limitesDoMes, nomeDoMes } from "@/lib/utils";
@@ -58,13 +58,13 @@ export default async function MaquinasPage() {
                       {!m.ativo && <Etiqueta cor="cinza">Fora de uso</Etiqueta>}
                     </div>
                     <div className="text-sm text-stone-500">
-                      {[m.tipo, m.setor_id && nomeSetor.get(m.setor_id), textoLeitura(m.leitura_atual, m.controle), m.ultimo_uso && `último uso ${formatarData(m.ultimo_uso)}`]
+                      {[m.tipo, verGasto && textoCobranca(m), m.setor_id && nomeSetor.get(m.setor_id), textoLeitura(m.leitura_atual, m.controle), m.ultimo_uso && `último uso ${formatarData(m.ultimo_uso)}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </div>
                     {(m.horas_mes > 0 || m.gasto_mes > 0) && (
                       <div className="text-sm">
-                        {textoQuantidade(m.horas_mes, m.controle)} no mês
+                        {textoQuantidade(m.horas_mes, m.cobranca)} no mês
                         {verGasto && m.gasto_mes > 0 && <span className="text-stone-600"> · gastos {formatarDinheiro(m.gasto_mes)}</span>}
                       </div>
                     )}

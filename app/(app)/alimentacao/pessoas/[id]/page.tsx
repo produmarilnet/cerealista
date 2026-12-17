@@ -20,7 +20,7 @@ export default async function PessoaPage({ params }: { params: { id: string } })
     order by c.nome`;
   return (
     <>
-      <Voltar href="/alimentacao">Alimentação</Voltar>
+      <Voltar href="/alimentacao">Presença e comida</Voltar>
       <Titulo
         acao={
           <BotaoAcao

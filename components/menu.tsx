@@ -10,6 +10,7 @@ import {
   Layers,
   LogOut,
   Menu,
+  Package,
   RefreshCw,
   Tractor,
   UserCog,
@@ -37,6 +38,7 @@ const ICONES = {
   alimentacao: UtensilsCrossed,
   maquinas: Tractor,
   setores: Layers,
+  insumos: Package,
   usuarios: Users,
   minhaConta: UserCog,
 };

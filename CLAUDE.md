@@ -14,8 +14,30 @@ A base (login, menu, cadastro passo a passo, migrations na partida) veio do Cida
 Povo, que veio do Recanto. Os cadastros começam vazios: não há ligação com o banco do
 PRODUMAR.
 
-**Não há obra.** Tudo o que custa é ligado ao **setor** (`setores`, migration 0001):
-a diária, a quentinha e a hora da máquina. A tela Setores soma o custo de cada um no mês.
+**Não há obra.** Tudo o que custa é ligado ao **setor** (`setores`, migration 0001).
+**Desde 17/12/2026 cada setor é uma PLANTAÇÃO** (migration 0005, pedido do dono: "Arroz no
+Marquinho"): os setores de exemplo foram apagados e o cadastro ganhou cultura, área (ha),
+safra, plantio e observações. A tela do setor (`/setores/[id]`) soma tudo o que a
+plantação custou — diárias (azuis já entram), comida, máquinas, insumos por tipo e outros
+gastos (`setor_gastos`) — com custo por hectare e por saco colhido. A soma mora em
+`custosDasPlantacoes` (`lib/setores.ts`). Na interface a palavra é "plantação"; no banco e
+no código continua `setor`.
+
+- **Presença** = marcar a comida em `/alimentacao` (no menu: "Presença e comida"): para
+  quem tem ficha, lança a quentinha e a diária azul na plantação, igual ao PRODUMAR.
+- **Cobrança da máquina** (`maquinas.cobranca`, migration 0005): `hora`, `km`, `hectare`
+  (drone, Chupa Cabra), `tonelada` (caminhões; o valor muda com o destino — linhas
+  "CAMIL 70,00" nas observações viram botões no lançamento, `precosDasObservacoes`) e
+  `percentual` (colheitadeiras: 18% dos sacos colhidos, `sacos_por_graneleiro` 85 na
+  CS6090 e 50 na TC 5090). O valor por unidade continua em `valor_hora`. No uso,
+  `quantidade` é o que se cobra (h, km, ha, t ou sacos colhidos) e, na colheitadeira,
+  `valor_hora` = preço da saca × % (numeric 14,4), para o `custo` gerado seguir
+  quantidade × valor_hora. A cobrança é copiada para o uso.
+- **Insumos** (`/insumos`, `insumos` + `insumo_movimentos`, view `v_insumos`): semente,
+  adubo, ureia, defensivo, combustível e outro. Entrada = compra (valor total ÷
+  quantidade); saída = uso na plantação, gravada com o preço médio das compras no dia
+  (sem compra, o preço digitado). Saldo pode ficar negativo (aviso de compra faltando).
+  O combustível pode dizer em que máquina foi.
 
 - **Colaboradores** (`/colaboradores`, migration 0002 — ideia das 059, 064, 068, 069, 070
   e 098 do PRODUMAR).
@@ -52,9 +74,14 @@ a diária, a quentinha e a hora da máquina. A tela Setores soma o custo de cada
 
 ## Papéis
 
-admin (tudo), financeiro (cadastros, vale, acerto, gastos de máquina), encarregado
-(marca diária, comida e uso de máquina; não vê dinheiro), visualizador. Linhas em
-`lib/permissoes.ts`.
+admin (tudo), financeiro (cadastros, vale, acerto, gastos de máquina, compra de insumo,
+outros gastos da plantação), encarregado (marca diária, comida, uso de máquina e insumo
+na plantação; não vê preço de insumo), visualizador. Linhas em `lib/permissoes.ts`.
+
+## Teste local
+
+PGlite + pglite-socket (porta 55433, uma conexão só: `DB_MAX_CONEXOES=1`) e
+`next dev -p 3108` com `DATABASE_URL=postgres://postgres@127.0.0.1:55433/postgres`.
 
 ## Stack e decisões
 

@@ -37,7 +37,7 @@ export default async function AlimentacaoPage({
           )
         }
       >
-        Alimentação
+        Presença e comida
       </Titulo>
 
       <div className="mb-4 flex gap-1 rounded-xl bg-stone-100 p-1 text-sm">

@@ -7,7 +7,8 @@ import { sql } from "@/lib/db";
 import { exigirUsuario } from "@/lib/auth";
 import { erroDeValidacao, type Resultado } from "@/lib/resultado";
 import { data, dinheiro, idOpcional, lerFormulario, numeroOpcional, opcional, opcionalMaiusculo } from "@/lib/campos";
-import type { Maquina } from "@/lib/types";
+import { lerDinheiro } from "@/lib/utils";
+import { COBRANCAS, type Maquina } from "@/lib/types";
 
 function atualizarTelas() {
   revalidatePath("/", "layout");
@@ -34,7 +35,10 @@ const esquemaMaquina = z.object({
   identificacao: opcionalMaiusculo(60),
   controle: z.enum(["horimetro", "km", "nenhum"], { errorMap: () => ({ message: "Escolha como mede o trabalho." }) }),
   leitura_inicial: numeroOpcional("Marcação inválida.").transform((v) => v ?? 0),
-  valor_hora: dinheiro("Valor da hora inválido."),
+  cobranca: z.enum(COBRANCAS, { errorMap: () => ({ message: "Escolha como a máquina é cobrada." }) }),
+  valor_hora: dinheiro("Valor inválido."),
+  percentual: numeroOpcional("Percentual inválido."),
+  sacos_por_graneleiro: numeroOpcional("Sacos por graneleiro inválido."),
   setor_id: idOpcional,
   observacoes: opcional(1000),
 });
@@ -44,15 +48,21 @@ export async function salvarMaquina(id: string | null, _: Resultado, dados: Form
   const lido = lerFormulario(esquemaMaquina, dados);
   if (!lido.success) return erroDeValidacao(lido.error);
   const m = lido.data;
+  const colheita = m.cobranca === "percentual";
+  if (colheita && (!m.percentual || m.percentual > 100)) return { ok: false, erro: "Informe o percentual da máquina (ex.: 18)." };
+  const percentual = colheita ? m.percentual : null;
+  const sacos = colheita && m.sacos_por_graneleiro ? m.sacos_por_graneleiro : null;
+  const valor = colheita ? 0 : m.valor_hora;
   let salvo = id;
   try {
     if (salvo === null) {
       const [nova] = await sql<{ id: string }[]>`
         insert into maquinas
-          (nome, tipo, marca, modelo, ano, placa, identificacao, controle, leitura_inicial, valor_hora, setor_id, observacoes, criado_por)
+          (nome, tipo, marca, modelo, ano, placa, identificacao, controle, leitura_inicial, cobranca, valor_hora,
+           percentual, sacos_por_graneleiro, setor_id, observacoes, criado_por)
         values
           (${m.nome}, ${m.tipo}, ${m.marca}, ${m.modelo}, ${m.ano}, ${m.placa}, ${m.identificacao}, ${m.controle},
-           ${m.leitura_inicial}, ${m.valor_hora}, ${m.setor_id}, ${m.observacoes}, ${eu.id})
+           ${m.leitura_inicial}, ${m.cobranca}, ${valor}, ${percentual}, ${sacos}, ${m.setor_id}, ${m.observacoes}, ${eu.id})
         returning id`;
       salvo = nova.id;
     } else {
@@ -60,7 +70,8 @@ export async function salvarMaquina(id: string | null, _: Resultado, dados: Form
         update maquinas set
           nome = ${m.nome}, tipo = ${m.tipo}, marca = ${m.marca}, modelo = ${m.modelo}, ano = ${m.ano},
           placa = ${m.placa}, identificacao = ${m.identificacao}, controle = ${m.controle},
-          leitura_inicial = ${m.leitura_inicial}, valor_hora = ${m.valor_hora}, setor_id = ${m.setor_id},
+          leitura_inicial = ${m.leitura_inicial}, cobranca = ${m.cobranca}, valor_hora = ${valor},
+          percentual = ${percentual}, sacos_por_graneleiro = ${sacos}, setor_id = ${m.setor_id},
           observacoes = ${m.observacoes}, atualizado_em = now()
         where id = ${salvo}`;
       if (feitos.count === 0) return { ok: false, erro: "Essa máquina não existe mais." };
@@ -90,28 +101,70 @@ const esquemaUso = z.object({
   leitura_inicial: numeroOpcional("Marcação inicial inválida."),
   leitura_final: numeroOpcional("Marcação final inválida."),
   quantidade: numeroOpcional("Quantidade inválida."),
+  valor_unidade: z.string().trim(), // hectare/tonelada: o valor do dia (vazio = o da ficha)
+  graneleiros: numeroOpcional("Graneleiros inválido."),
+  preco_saca: z.string().trim(),
+  voltar: z.string().trim(), // de onde veio: a ficha da máquina ou a plantação
   descricao: opcional(500),
 });
 
-/** O que a máquina trabalhou no dia: horas (ou km), setor e operador. O custo vai para o setor. */
+/**
+ * O que a máquina trabalhou no dia, em que plantação e com quem. O custo vai
+ * para a plantação conforme a cobrança da máquina:
+ * - hora/km: pelo relógio (fim − começo) ou direto;
+ * - hectare/tonelada: a quantidade × o valor do dia (o do caminhão muda com o destino);
+ * - percentual (colheitadeira): sacos colhidos (ou graneleiros × sacos por
+ *   graneleiro) × % × preço da saca.
+ */
 export async function lancarUso(maquinaId: string, _: Resultado, dados: FormData): Promise<Resultado> {
   const eu = await exigirUsuario("lancarUsoMaquina");
   const lido = lerFormulario(esquemaUso, dados);
   if (!lido.success) return erroDeValidacao(lido.error);
   const u = lido.data;
-  if (!u.setor_id) return { ok: false, erro: "Escolha o setor." };
+  if (!u.setor_id) return { ok: false, erro: "Escolha a plantação." };
 
   const [m] = await sql<Maquina[]>`select * from maquinas where id = ${maquinaId}`.catch(() => []);
   if (!m) return { ok: false, erro: "Essa máquina não existe mais." };
 
+  const temRelogio = m.controle !== "nenhum";
   let quantidade = u.quantidade;
-  if (m.controle !== "nenhum" && u.leitura_final !== null) {
-    if (u.leitura_inicial === null) return { ok: false, erro: "Informe a marcação do começo." };
-    if (u.leitura_final < u.leitura_inicial) return { ok: false, erro: "A marcação do fim não pode ser menor que a do começo." };
-    quantidade = Math.round((u.leitura_final - u.leitura_inicial) * 10) / 10;
-  }
-  if (quantidade === null || quantidade <= 0) {
-    return { ok: false, erro: m.controle === "km" ? "Informe quantos km rodou." : "Informe quantas horas trabalhou." };
+  let valor = m.valor_hora;
+  let leituraInicial: number | null = null;
+  // hectare/tonelada/colheita: a marcação do fim é opcional e só faz o relógio andar
+  const leituraFinal: number | null = temRelogio ? u.leitura_final : null;
+  let graneleiros: number | null = null;
+  let precoSaca: number | null = null;
+
+  if (m.cobranca === "hora" || m.cobranca === "km") {
+    if (temRelogio && u.leitura_final !== null) {
+      if (u.leitura_inicial === null) return { ok: false, erro: "Informe a marcação do começo." };
+      if (u.leitura_final < u.leitura_inicial) return { ok: false, erro: "A marcação do fim não pode ser menor que a do começo." };
+      leituraInicial = u.leitura_inicial;
+      quantidade = Math.round((u.leitura_final - u.leitura_inicial) * 10) / 10;
+    }
+    if (quantidade === null || quantidade <= 0) {
+      return { ok: false, erro: m.cobranca === "km" ? "Informe quantos km rodou." : "Informe quantas horas trabalhou." };
+    }
+  } else if (m.cobranca === "hectare" || m.cobranca === "tonelada") {
+    if (quantidade === null || quantidade <= 0) {
+      return { ok: false, erro: m.cobranca === "hectare" ? "Informe quantos hectares." : "Informe quantas toneladas." };
+    }
+    if (u.valor_unidade) {
+      const v = lerDinheiro(u.valor_unidade);
+      if (!Number.isFinite(v) || v < 0) return { ok: false, erro: "Valor inválido." };
+      valor = v;
+    }
+  } else {
+    // colheitadeira
+    if (u.graneleiros !== null && u.graneleiros > 0) {
+      if (!m.sacos_por_graneleiro) return { ok: false, erro: "Essa colheitadeira não tem sacos por graneleiro no cadastro: lance os sacos." };
+      graneleiros = u.graneleiros;
+      quantidade = Math.round(u.graneleiros * m.sacos_por_graneleiro * 10) / 10;
+    }
+    if (quantidade === null || quantidade <= 0) return { ok: false, erro: "Informe quanto colheu." };
+    precoSaca = u.preco_saca ? lerDinheiro(u.preco_saca) : NaN;
+    if (!Number.isFinite(precoSaca) || precoSaca <= 0) return { ok: false, erro: "Informe o preço da saca." };
+    valor = Math.round(precoSaca * (m.percentual ?? 0) * 100) / 10000; // preço × % = custo de cada saco colhido
   }
 
   // o nome do operador: o da ficha escolhida ou o que foi escrito
@@ -122,13 +175,14 @@ export async function lancarUso(maquinaId: string, _: Resultado, dados: FormData
   }
   await sql`
     insert into maquina_usos
-      (maquina_id, data, setor_id, operador_id, operador_nome, leitura_inicial, leitura_final, quantidade, valor_hora, descricao, criado_por)
+      (maquina_id, data, setor_id, operador_id, operador_nome, leitura_inicial, leitura_final, quantidade, valor_hora,
+       cobranca, graneleiros, sacos_por_graneleiro, percentual, preco_saca, descricao, criado_por)
     values
-      (${m.id}, ${u.data}, ${u.setor_id}, ${u.operador_id}, ${operador},
-       ${m.controle === "nenhum" ? null : u.leitura_inicial}, ${m.controle === "nenhum" ? null : u.leitura_final},
-       ${quantidade}, ${m.valor_hora}, ${u.descricao}, ${eu.id})`;
+      (${m.id}, ${u.data}, ${u.setor_id}, ${u.operador_id}, ${operador}, ${leituraInicial}, ${leituraFinal},
+       ${quantidade}, ${valor}, ${m.cobranca}, ${graneleiros}, ${graneleiros ? m.sacos_por_graneleiro : null},
+       ${m.cobranca === "percentual" ? m.percentual : null}, ${precoSaca}, ${u.descricao}, ${eu.id})`;
   atualizarTelas();
-  redirect(`/maquinas/${m.id}?mes=${u.data.slice(0, 7)}`);
+  redirect(u.voltar === "plantacao" ? `/setores/${u.setor_id}` : `/maquinas/${m.id}?mes=${u.data.slice(0, 7)}`);
 }
 
 export async function excluirUso(maquinaId: string, id: string): Promise<void> {

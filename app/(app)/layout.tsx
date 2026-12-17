@@ -20,16 +20,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     equipe.itens.push({ href: "/colaboradores/lancar-dia", texto: "Lançar o dia", icone: "lancarDia" });
   }
   if (pode(usuario.papel, "verAlimentacao")) {
-    equipe.itens.push({ href: "/alimentacao", texto: "Alimentação", icone: "alimentacao" });
+    equipe.itens.push({ href: "/alimentacao", texto: "Presença e comida", icone: "alimentacao" });
   }
   if (equipe.itens.length > 0) grupos.push(equipe);
 
   const operacao: GrupoMenu = { titulo: "Operação", itens: [] };
+  if (pode(usuario.papel, "verSetores")) {
+    operacao.itens.push({ href: "/setores", texto: "Setores (plantações)", icone: "setores" });
+  }
+  if (pode(usuario.papel, "verInsumos")) {
+    operacao.itens.push({ href: "/insumos", texto: "Insumos", icone: "insumos" });
+  }
   if (pode(usuario.papel, "verMaquinas")) {
     operacao.itens.push({ href: "/maquinas", texto: "Máquinas", icone: "maquinas" });
-  }
-  if (pode(usuario.papel, "verSetores")) {
-    operacao.itens.push({ href: "/setores", texto: "Setores", icone: "setores" });
   }
   if (operacao.itens.length > 0) grupos.push(operacao);
 

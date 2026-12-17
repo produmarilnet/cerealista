@@ -10,9 +10,9 @@ export default async function NovoSetorPage() {
   return (
     <>
       <Voltar href="/setores">Setores</Voltar>
-      <Titulo>Novo setor</Titulo>
+      <Titulo>Nova plantação</Titulo>
       <Cartao className="max-w-xl">
-        <Assistente acao={salvarSetor.bind(null, null)} textoBotao="Cadastrar setor">
+        <Assistente acao={salvarSetor.bind(null, null)} textoBotao="Cadastrar plantação">
           <CamposSetor />
         </Assistente>
       </Cartao>
