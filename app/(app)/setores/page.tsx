@@ -7,6 +7,7 @@ import { custoVazio, custosDasPlantacoes } from "@/lib/setores";
 import type { Plantacao } from "@/lib/types";
 import { formatarData, formatarDinheiro, formatarNumero } from "@/lib/utils";
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
+import { Voltar } from "@/components/navegar";
 
 /**
  * Os setores são as plantações. Cada uma mostra tudo o que já custou: gente,
@@ -24,6 +25,7 @@ export default async function SetoresPage() {
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
           gerenciar && (

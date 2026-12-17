@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync, useFormState, useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { Aviso, Botao } from "./ui";
 import type { Resultado } from "@/lib/resultado";
@@ -146,6 +147,7 @@ export function Assistente({
   comecarNaConferencia?: boolean;
 }) {
   const [estado, enviar] = useFormState(acao, { ok: false });
+  const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const topo = useRef<HTMLDivElement>(null);
   const [passos, setPassos] = useState<string[]>([]);
@@ -304,12 +306,19 @@ export function Assistente({
       {mostrarRetorno && estado.ok && estado.mensagem && naConferencia && <Aviso tipo="ok">{estado.mensagem}</Aviso>}
 
       <div className="flex flex-wrap items-center gap-2">
-        {indice > 0 && (
-          <Botao type="button" variante="secundario" onClick={() => irPara(indice - 1)}>
-            <ChevronLeft className="h-4 w-4" />
-            Voltar
-          </Botao>
-        )}
+        {/* Voltar em todo passo: no primeiro, volta para a tela de antes sem lançar nada. */}
+        <Botao
+          type="button"
+          variante="secundario"
+          onClick={() => {
+            if (indice > 0) irPara(indice - 1);
+            else if (window.history.length > 1) router.back();
+            else router.push("/");
+          }}
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Voltar
+        </Botao>
         <BotaoAvancar naConferencia={naConferencia} textoFinal={textoBotao} />
         {jaConferiu && !naConferencia && (
           <Botao type="button" variante="fantasma" onClick={irParaConferencia}>

@@ -5,6 +5,7 @@ import { erroDeValidacao, type Resultado } from "@/lib/resultado";
 import { NOME_PAPEL } from "@/lib/types";
 import { Formulario } from "@/components/formulario";
 import { Campo, Cartao, Rotulo, Titulo } from "@/components/ui";
+import { Voltar } from "@/components/navegar";
 
 async function trocarMinhaSenha(_: Resultado, dados: FormData): Promise<Resultado> {
   "use server";
@@ -25,6 +26,7 @@ export default async function MinhaContaPage() {
   const eu = await exigirUsuario();
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo>Minha conta</Titulo>
       <Cartao className="mb-4 text-sm">
         <div className="font-medium">{eu.nome}</div>

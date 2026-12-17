@@ -18,6 +18,7 @@ export function Titulo({ children, acao }: { children: ReactNode; acao?: ReactNo
 const estilosBotao = {
   primario: "bg-marca-600 text-white hover:bg-marca-700",
   secundario: "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50",
+  azul: "bg-sky-600 text-white hover:bg-sky-700",
   perigo: "bg-red-600 text-white hover:bg-red-700",
   fantasma: "text-stone-600 hover:bg-stone-100",
 };

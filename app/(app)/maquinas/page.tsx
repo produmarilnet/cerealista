@@ -8,6 +8,7 @@ import { listarSetores, nomesDosSetores } from "@/lib/setores";
 import type { MaquinaComLeitura } from "@/lib/types";
 import { formatarData, formatarDinheiro, hoje, limitesDoMes, nomeDoMes } from "@/lib/utils";
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
+import { Voltar } from "@/components/navegar";
 
 type Linha = MaquinaComLeitura & { horas_mes: number; gasto_mes: number };
 
@@ -29,6 +30,7 @@ export default async function MaquinasPage() {
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
           pode(eu.papel, "gerenciarMaquinas") && (

@@ -6,6 +6,7 @@ import { BotaoAcao } from "@/components/formulario";
 import { Cartao, Etiqueta, Titulo } from "@/components/ui";
 import { alternarAtivo, criarUsuario, mudarPapel, redefinirSenha } from "./actions";
 import { NovoUsuario, TrocarSenha } from "./acesso-usuario";
+import { Voltar } from "@/components/navegar";
 
 const O_QUE_CADA_UM_FAZ: Record<string, string> = {
   admin: "Tudo, inclusive cadastrar usuários.",
@@ -22,6 +23,7 @@ export default async function UsuariosPage() {
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo>Usuários</Titulo>
 
       <Cartao className="mb-6 p-0">

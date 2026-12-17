@@ -7,6 +7,7 @@ import { NOME_CATEGORIA_PLURAL, textoQtd } from "@/lib/insumos";
 import { CATEGORIAS_INSUMO, type InsumoComSaldo } from "@/lib/types";
 import { cn, formatarDinheiro } from "@/lib/utils";
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
+import { Voltar } from "@/components/navegar";
 
 /** O depósito: quanto tem de cada semente, adubo, ureia, defensivo e combustível. */
 export default async function InsumosPage({ searchParams }: { searchParams: { todos?: string } }) {
@@ -18,6 +19,7 @@ export default async function InsumosPage({ searchParams }: { searchParams: { to
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
           verPreco && (

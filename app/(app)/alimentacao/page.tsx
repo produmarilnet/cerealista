@@ -7,7 +7,7 @@ import { listarSetores } from "@/lib/setores";
 import { cn, dataLonga, formatarData, formatarDinheiro, hoje, limitesDoMes, somarDias } from "@/lib/utils";
 import { EscolherData } from "@/components/escolher-data";
 import { BotaoAcao } from "@/components/formulario";
-import { NavegarMes, dataDaUrl, mesDaUrl } from "@/components/navegar";
+import { NavegarMes, dataDaUrl, mesDaUrl, Voltar } from "@/components/navegar";
 import { Aviso, Cartao, Titulo, classeBotao } from "@/components/ui";
 import { trazerColaboradores } from "./actions";
 import { DiaDaComida, type DiariaDoDia, type PessoaDoDia } from "./dia-da-comida";
@@ -27,12 +27,13 @@ export default async function AlimentacaoPage({
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
           pode(eu.papel, "marcarAlimentacao") && (
-            <Link href="/alimentacao/pessoas/nova" className={classeBotao("secundario")}>
+            <Link href="/alimentacao/pessoas/nova" className={classeBotao("azul")}>
               <Plus className="h-4 w-4" />
-              Pessoa na lista
+              Colaborador
             </Link>
           )
         }

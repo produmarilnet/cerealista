@@ -8,6 +8,7 @@ import { listarSetores, nomesDosSetores } from "@/lib/setores";
 import type { ColaboradorComSaldo } from "@/lib/types";
 import { formatarData, formatarDinheiro } from "@/lib/utils";
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
+import { Voltar } from "@/components/navegar";
 
 /** A turma: quem é, como é pago e, para quem cuida do dinheiro, quanto ainda se deve a cada um. */
 export default async function ColaboradoresPage({ searchParams }: { searchParams: { ver?: string } }) {
@@ -25,6 +26,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
 
   return (
     <>
+      <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
           <div className="flex flex-wrap gap-2">

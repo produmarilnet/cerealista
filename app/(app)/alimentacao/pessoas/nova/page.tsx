@@ -15,7 +15,7 @@ export default async function NovaPessoaPage() {
   return (
     <>
       <Voltar href="/alimentacao">Presença e comida</Voltar>
-      <Titulo>Pessoa na lista da comida</Titulo>
+      <Titulo>Colaborador na lista</Titulo>
       <Cartao className="max-w-xl">
         <Assistente acao={salvarPessoa.bind(null, null)} textoBotao="Pôr na lista">
           <CamposPessoa fichas={fichas} />
