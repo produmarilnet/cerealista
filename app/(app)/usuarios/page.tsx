@@ -13,6 +13,7 @@ const O_QUE_CADA_UM_FAZ: Record<string, string> = {
   financeiro:
     "Cadastra colaboradores, setores e máquinas, lança vales e faz os acertos; também marca diária, comida e uso de máquina.",
   encarregado: "Marca as diárias, a comida do dia e o uso das máquinas. Não mexe em dinheiro (vale e acerto).",
+  operador: "Entra pelo celular e só vê o serviço da máquina: inicia com o horímetro, pausa, continua e finaliza. Não vê valores.",
   visualizador: "Só consulta, não altera nada.",
 };
 

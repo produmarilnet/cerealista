@@ -75,12 +75,27 @@ no código continua `setor`.
   - Uso do dia (`maquina_usos`): setor obrigatório, operador (ficha ou nome), horas pelo
     relógio (fim − começo) ou direto. `valor_hora` copiado da ficha; `custo` gerado.
   - Gastos (`maquina_despesas`): combustível com litros e marcação dá a média L/h.
+- **Serviço das máquinas** (`/servicos`, migration 0006 — como a OS da Frota do PRODUMAR,
+  migrations 025, 075, 094 e 161): INICIAR (máquina, plantação, operador, o que vai
+  fazer, horímetro inicial) → PAUSAR / CONTINUAR (`maquina_servico_pausas`, uma aberta
+  por vez, com a leitura) → FINALIZAR (horímetro final). Só máquinas com relógio e
+  cobradas por hora/km; um serviço aberto por máquina (índice único parcial).
+  - Horas = (final − inicial) − o que andou com o serviço pausado (volta − pausa); as
+    contas ficam em `lib/servicos.ts`. Toda leitura nova ≥ a última do serviço.
+  - Finalizar grava um `maquina_usos` (valor da hora da ficha) na plantação e liga em
+    `uso_id`. Apagar o uso depois não reabre o serviço.
+  - Papel **operador** (só `operarMaquina`): o painel dele redireciona para `/servicos`,
+    vê e mexe só nos serviços que ele abriu (`usuario_id`), não vê valores. Admin,
+    financeiro e encarregado iniciam por qualquer um (escolhem o operador) e podem
+    apagar serviço aberto por engano.
+  - `v_maquinas.leitura_atual` conta as leituras dos serviços e das pausas.
 
 ## Papéis
 
 admin (tudo), financeiro (cadastros, vale, acerto, gastos de máquina, compra de insumo,
 outros gastos da plantação), encarregado (marca diária, comida, uso de máquina e insumo
-na plantação; não vê preço de insumo), visualizador. Linhas em `lib/permissoes.ts`.
+na plantação; não vê preço de insumo), operador (só o serviço da máquina pelo celular),
+visualizador. Linhas em `lib/permissoes.ts`.
 
 ## Teste local
 

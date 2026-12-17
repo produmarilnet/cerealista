@@ -10,7 +10,7 @@ import { formatarData, formatarDinheiro, hoje, limitesDoMes, nomeDoMes } from "@
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
 import { Voltar } from "@/components/navegar";
 
-type Linha = MaquinaComLeitura & { horas_mes: number; gasto_mes: number };
+type Linha = MaquinaComLeitura & { horas_mes: number; gasto_mes: number; em_servico: "trabalhando" | "pausado" | null };
 
 /** As máquinas: o relógio de cada uma, o que trabalharam e o que custaram no mês. */
 export default async function MaquinasPage() {
@@ -21,7 +21,9 @@ export default async function MaquinasPage() {
     sql<Linha[]>`
       select m.*,
         coalesce((select sum(u.quantidade) from maquina_usos u where u.maquina_id = m.id and u.data between ${inicio} and ${fim}), 0)::float as horas_mes,
-        coalesce((select sum(d.valor) from maquina_despesas d where d.maquina_id = m.id and d.data between ${inicio} and ${fim}), 0) as gasto_mes
+        coalesce((select sum(d.valor) from maquina_despesas d where d.maquina_id = m.id and d.data between ${inicio} and ${fim}), 0) as gasto_mes,
+        (select case when exists (select 1 from maquina_servico_pausas p where p.servico_id = s.id and p.voltou_em is null) then 'pausado' else 'trabalhando' end
+           from maquina_servicos s where s.maquina_id = m.id and s.finalizado_em is null) as em_servico
       from v_maquinas m order by m.ativo desc, m.nome`,
     listarSetores(),
   ]);
@@ -58,6 +60,8 @@ export default async function MaquinasPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={m.ativo ? "font-medium" : "text-stone-400"}>{m.nome}</span>
                       {!m.ativo && <Etiqueta cor="cinza">Fora de uso</Etiqueta>}
+                      {m.em_servico === "trabalhando" && <Etiqueta cor="verde">Trabalhando</Etiqueta>}
+                      {m.em_servico === "pausado" && <Etiqueta cor="amarelo">Pausada</Etiqueta>}
                     </div>
                     <div className="text-sm text-stone-500">
                       {[m.tipo, verGasto && textoCobranca(m), m.setor_id && nomeSetor.get(m.setor_id), textoLeitura(m.leitura_atual, m.controle), m.ultimo_uso && `último uso ${formatarData(m.ultimo_uso)}`]

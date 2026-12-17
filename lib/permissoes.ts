@@ -27,6 +27,9 @@ export const PODE = {
   verMaquinas: ["admin", "financeiro", "encarregado", "visualizador"],
   // lançar o uso do dia (horas, setor, operador)
   lancarUsoMaquina: ["admin", "financeiro", "encarregado"],
+  // o serviço com horímetro: iniciar, pausar, continuar e finalizar. O operador
+  // só mexe no serviço que ele abriu; os outros, em qualquer um.
+  operarMaquina: ["admin", "financeiro", "encarregado", "operador"],
   // cadastro, valor da hora e despesas (combustível, manutenção…)
   gerenciarMaquinas: ["admin", "financeiro"],
 

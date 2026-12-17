@@ -21,12 +21,17 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
   const { inicio, fim } = limitesDoMes(mes);
   const verGasto = pode(eu.papel, "gerenciarMaquinas");
 
-  const [usos, despesas, setores] = await Promise.all([
+  const [usos, despesas, setores, [emServico]] = await Promise.all([
     sql<UsoMaquina[]>`select * from maquina_usos where maquina_id = ${m.id} and data between ${inicio} and ${fim} order by data desc, criado_em desc`,
     verGasto
       ? sql<DespesaMaquina[]>`select * from maquina_despesas where maquina_id = ${m.id} and data between ${inicio} and ${fim} order by data desc, criado_em desc`
       : Promise.resolve([] as DespesaMaquina[]),
     listarSetores(),
+    sql<{ operador_nome: string | null; setor: string; pausado: boolean }[]>`
+      select s.operador_nome, t.nome as setor,
+             exists (select 1 from maquina_servico_pausas p where p.servico_id = s.id and p.voltou_em is null) as pausado
+      from maquina_servicos s join setores t on t.id = s.setor_id
+      where s.maquina_id = ${m.id} and s.finalizado_em is null`,
   ]);
   const nomeSetor = nomesDosSetores(setores);
   const un = unidadeCobranca(m.cobranca);
@@ -83,6 +88,13 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
             .join(" · ")}
         </span>
       </p>
+
+      {emServico && (
+        <Link href="/servicos" className="mb-4 block rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 hover:bg-green-100">
+          {emServico.pausado ? "Pausada" : "Trabalhando agora"} em <strong>{emServico.setor}</strong>
+          {emServico.operador_nome && ` com ${emServico.operador_nome}`} · ver o serviço
+        </Link>
+      )}
 
       {m.controle !== "nenhum" && (
         <Cartao className="mb-4">

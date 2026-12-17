@@ -25,6 +25,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (equipe.itens.length > 0) grupos.push(equipe);
 
   const operacao: GrupoMenu = { titulo: "Operação", itens: [] };
+  if (pode(usuario.papel, "operarMaquina")) {
+    operacao.itens.push({ href: "/servicos", texto: "Serviço das máquinas", icone: "servicos" });
+  }
   if (pode(usuario.papel, "verSetores")) {
     operacao.itens.push({ href: "/setores", texto: "Setores (plantações)", icone: "setores" });
   }

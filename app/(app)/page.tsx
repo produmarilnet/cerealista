@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarCheck, HardHat, Tractor, UtensilsCrossed } from "lucide-react";
+import { redirect } from "next/navigation";
+import { CalendarCheck, HardHat, Timer, Tractor, UtensilsCrossed } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { pode } from "@/lib/permissoes";
@@ -8,6 +9,8 @@ import { Aviso, Cartao, Titulo, classeBotao } from "@/components/ui";
 
 export default async function PainelPage({ searchParams }: { searchParams: { "sem-permissao"?: string } }) {
   const eu = await exigirUsuario();
+  // o operador só tem o serviço da máquina: o painel dele é essa tela
+  if (eu.papel === "operador") redirect("/servicos");
   const dia = hoje();
   const { inicio, fim } = limitesDoMes(dia.slice(0, 7));
 
@@ -54,6 +57,12 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
           <Link href="/colaboradores/lancar-dia" className={classeBotao("secundario")}>
             <CalendarCheck className="h-4 w-4" />
             Lançar o dia
+          </Link>
+        )}
+        {pode(eu.papel, "operarMaquina") && (
+          <Link href="/servicos" className={classeBotao("secundario")}>
+            <Timer className="h-4 w-4" />
+            Serviço das máquinas
           </Link>
         )}
         {pode(eu.papel, "lancarUsoMaquina") && (

@@ -1,10 +1,11 @@
-export const PAPEIS = ["admin", "financeiro", "encarregado", "visualizador"] as const;
+export const PAPEIS = ["admin", "financeiro", "encarregado", "operador", "visualizador"] as const;
 export type Papel = (typeof PAPEIS)[number];
 
 export const NOME_PAPEL: Record<Papel, string> = {
   admin: "Administrador",
   financeiro: "Financeiro",
   encarregado: "Encarregado",
+  operador: "Operador",
   visualizador: "Visualizador",
 };
 
@@ -231,4 +232,35 @@ export type GastoPlantacao = {
   descricao: string | null;
   valor: number;
   fornecedor: string | null;
+};
+
+// ── Serviço da máquina com horímetro (migration 0006) ──────────────────────
+
+export type ServicoMaquina = {
+  id: string;
+  maquina_id: string;
+  setor_id: string;
+  operador_id: string | null;
+  operador_nome: string | null;
+  usuario_id: string | null;
+  data: string;
+  descricao: string | null;
+  leitura_inicial: number;
+  iniciado_em: string;
+  leitura_final: number | null;
+  finalizado_em: string | null;
+  observacao_final: string | null;
+  horas: number | null;
+  uso_id: string | null;
+};
+
+export type PausaServico = {
+  id: string;
+  servico_id: string;
+  numero: number;
+  pausou_em: string;
+  leitura_pausa: number;
+  motivo: string | null;
+  voltou_em: string | null;
+  leitura_volta: number | null;
 };
