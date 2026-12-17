@@ -21,7 +21,8 @@ export default async function MaquinasPage() {
     sql<Linha[]>`
       select m.*,
         coalesce((select sum(u.quantidade) from maquina_usos u where u.maquina_id = m.id and u.data between ${inicio} and ${fim}), 0)::float as horas_mes,
-        coalesce((select sum(d.valor) from maquina_despesas d where d.maquina_id = m.id and d.data between ${inicio} and ${fim}), 0) as gasto_mes,
+        coalesce((select sum(d.valor) from maquina_despesas d where d.maquina_id = m.id and d.data between ${inicio} and ${fim}), 0)
+          + coalesce((select sum(x.valor_total) from insumo_movimentos x where x.maquina_id = m.id and x.tipo = 'saida' and x.data between ${inicio} and ${fim}), 0) as gasto_mes,
         (select case when exists (select 1 from maquina_servico_pausas p where p.servico_id = s.id and p.voltou_em is null) then 'pausado' else 'trabalhando' end
            from maquina_servicos s where s.maquina_id = m.id and s.finalizado_em is null) as em_servico
       from v_maquinas m order by m.ativo desc, m.nome`,

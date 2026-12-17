@@ -7,6 +7,7 @@ import { sql } from "@/lib/db";
 import { exigirUsuario } from "@/lib/auth";
 import { erroDeValidacao, type Resultado } from "@/lib/resultado";
 import { data, dinheiro, idOpcional, lerFormulario, numeroOpcional, opcional, opcionalMaiusculo } from "@/lib/campos";
+import { ehCombustivel } from "@/lib/maquinas";
 import { lerDinheiro } from "@/lib/utils";
 import { COBRANCAS, type Maquina } from "@/lib/types";
 
@@ -202,6 +203,7 @@ const esquemaDespesa = z.object({
     .transform((v) => v.toUpperCase()),
   valor: dinheiro("Valor inválido."),
   data: data("Informe o dia do gasto."),
+  insumo_id: idOpcional, // no combustível: qual diesel (S10, S500…) do estoque
   litros: numeroOpcional("Litros inválidos."),
   leitura: numeroOpcional("Marcação inválida."),
   fornecedor: opcionalMaiusculo(80),
@@ -213,6 +215,27 @@ export async function lancarDespesa(maquinaId: string, _: Resultado, dados: Form
   const lido = lerFormulario(esquemaDespesa, dados);
   if (!lido.success) return erroDeValidacao(lido.error);
   const d = lido.data;
+
+  // COMBUSTÍVEL: sai do estoque do diesel (Insumos) com a máquina, pelo preço
+  // médio das notas — o mesmo "Abastecer máquina" da ficha do insumo, que é só
+  // conferência e não entra no custo da plantação.
+  if (ehCombustivel(d.categoria)) {
+    if (!d.litros || d.litros <= 0) return { ok: false, erro: "Informe quantos litros." };
+    if (!d.insumo_id) return { ok: false, erro: "Escolha o combustível." };
+    const [c] = await sql<{ id: string; preco_medio: number }[]>`
+      select id, preco_medio from v_insumos where id = ${d.insumo_id} and categoria = 'combustivel'`;
+    if (!c) return { ok: false, erro: "Esse combustível não existe mais em Insumos." };
+    try {
+      await sql`
+        insert into insumo_movimentos (insumo_id, tipo, data, quantidade, valor_unitario, maquina_id, descricao, criado_por)
+        values (${c.id}, 'saida', ${d.data}, ${d.litros}, ${c.preco_medio}, ${maquinaId}, ${d.descricao}, ${eu.id})`;
+    } catch {
+      return { ok: false, erro: "Essa máquina não existe mais." };
+    }
+    atualizarTelas();
+    redirect(`/maquinas/${maquinaId}?mes=${d.data.slice(0, 7)}`);
+  }
+
   if (d.valor <= 0) return { ok: false, erro: "Informe o valor do gasto." };
   try {
     await sql`

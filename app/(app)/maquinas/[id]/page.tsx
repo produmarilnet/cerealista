@@ -5,6 +5,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { pode } from "@/lib/permissoes";
 import { NOME_CONTROLE, textoCobranca, textoColheita, textoLeitura, textoQuantidade, unidadeCobranca } from "@/lib/maquinas";
+import { textoQtd } from "@/lib/insumos";
 import { listarSetores, nomesDosSetores } from "@/lib/setores";
 import type { DespesaMaquina, MaquinaComLeitura, UsoMaquina } from "@/lib/types";
 import { formatarData, formatarDinheiro, formatarNumero, hoje, limitesDoMes } from "@/lib/utils";
@@ -12,6 +13,18 @@ import { BotaoAcao } from "@/components/formulario";
 import { NavegarMes, Voltar, mesDaUrl } from "@/components/navegar";
 import { Cartao, Etiqueta, Titulo, classeBotao } from "@/components/ui";
 import { ativarMaquina, excluirDespesa, excluirUso } from "../actions";
+import { excluirMovimento } from "../../insumos/actions";
+
+type Abastecimento = {
+  id: string;
+  data: string;
+  quantidade: number;
+  valor_unitario: number;
+  valor_total: number;
+  descricao: string | null;
+  combustivel: string;
+  unidade: string;
+};
 
 export default async function FichaMaquinaPage({ params, searchParams }: { params: { id: string }; searchParams: { mes?: string } }) {
   const eu = await exigirUsuario("verMaquinas");
@@ -21,11 +34,20 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
   const { inicio, fim } = limitesDoMes(mes);
   const verGasto = pode(eu.papel, "gerenciarMaquinas");
 
-  const [usos, despesas, setores, [emServico]] = await Promise.all([
+  const [usos, despesas, abastecimentos, setores, [emServico]] = await Promise.all([
     sql<UsoMaquina[]>`select * from maquina_usos where maquina_id = ${m.id} and data between ${inicio} and ${fim} order by data desc, criado_em desc`,
     verGasto
       ? sql<DespesaMaquina[]>`select * from maquina_despesas where maquina_id = ${m.id} and data between ${inicio} and ${fim} order by data desc, criado_em desc`
       : Promise.resolve([] as DespesaMaquina[]),
+    // o diesel que saiu do estoque (Insumos) para esta máquina, pelo preço das notas
+    verGasto
+      ? sql<Abastecimento[]>`
+          select x.id, x.data, x.quantidade, x.valor_unitario, x.valor_total, x.descricao, i.nome as combustivel, i.unidade
+          from insumo_movimentos x join insumos i on i.id = x.insumo_id
+          where x.maquina_id = ${m.id} and x.tipo = 'saida' and i.categoria = 'combustivel'
+            and x.data between ${inicio} and ${fim}
+          order by x.data desc, x.criado_em desc`
+      : Promise.resolve([] as Abastecimento[]),
     listarSetores(),
     sql<{ operador_nome: string | null; setor: string; pausado: boolean }[]>`
       select s.operador_nome, t.nome as setor,
@@ -38,8 +60,34 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
 
   const horas = usos.reduce((s, u) => s + u.quantidade, 0);
   const custoHoras = usos.reduce((s, u) => s + u.custo, 0);
-  const gastos = despesas.reduce((s, d) => s + d.valor, 0);
-  const litros = despesas.reduce((s, d) => s + (d.litros ?? 0), 0);
+  const gastos = despesas.reduce((s, d) => s + d.valor, 0) + abastecimentos.reduce((s, a) => s + a.valor_total, 0);
+  const litros = despesas.reduce((s, d) => s + (d.litros ?? 0), 0) + abastecimentos.reduce((s, a) => s + a.quantidade, 0);
+  // os litros de cada combustível (S10, S500…)
+  const porCombustivel = new Map<string, number>();
+  for (const a of abastecimentos) porCombustivel.set(a.combustivel, (porCombustivel.get(a.combustivel) ?? 0) + a.quantidade);
+  // gastos e abastecimentos numa lista só, do mais novo para o mais velho
+  const linhasGasto = [
+    ...despesas.map((d) => ({
+      id: d.id,
+      data: d.data,
+      titulo: d.categoria,
+      quem: d.fornecedor,
+      detalhe: [d.litros ? `${formatarNumero(d.litros)} L` : null, d.leitura ? textoLeitura(d.leitura, m.controle) : null].filter(Boolean).join(" · "),
+      descricao: d.descricao,
+      valor: d.valor,
+      apagar: excluirDespesa.bind(null, m.id, d.id),
+    })),
+    ...abastecimentos.map((a) => ({
+      id: a.id,
+      data: a.data,
+      titulo: "COMBUSTÍVEL",
+      quem: a.combustivel,
+      detalhe: `${textoQtd(a.quantidade, a.unidade)} × ${formatarDinheiro(a.valor_unitario)}${a.valor_unitario ? "" : " (sem nota lançada)"}`,
+      descricao: a.descricao,
+      valor: a.valor_total,
+      apagar: excluirMovimento.bind(null, a.id),
+    })),
+  ].sort((x, y) => (x.data < y.data ? 1 : x.data > y.data ? -1 : 0));
   const porSetor = new Map<string, { q: number; custo: number }>();
   for (const u of usos) {
     const nome = (u.setor_id && nomeSetor.get(u.setor_id)) || "SEM PLANTAÇÃO";
@@ -128,7 +176,15 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
         {verGasto && <Numero rotulo="Custo para as plantações" valor={formatarDinheiro(custoHoras)} />}
         {verGasto && <Numero rotulo="Gastos do mês" valor={formatarDinheiro(gastos)} />}
         {verGasto && litros > 0 && (
-          <Numero rotulo="Combustível" valor={`${formatarNumero(litros)} L`} detalhe={horas > 0 && (m.cobranca === "hora" || m.cobranca === "km") ? `${formatarNumero(litros / horas, 2)} L por ${un}` : undefined} />
+          <Numero rotulo="Combustível" valor={`${formatarNumero(litros)} L`} detalhe={
+              [
+                Array.from(porCombustivel, ([nome, l]) => `${nome.replace("DIESEL ", "")} ${formatarNumero(l)} L`).join(" · "),
+                horas > 0 && (m.cobranca === "hora" || m.cobranca === "km") && `${formatarNumero(litros / horas, 2)} L por ${un}`,
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
+          />
         )}
       </div>
 
@@ -184,26 +240,22 @@ export default async function FichaMaquinaPage({ params, searchParams }: { param
       {verGasto && (
         <Cartao>
           <h2 className="mb-2 font-semibold">Gastos no mês</h2>
-          {despesas.length === 0 ? (
+          {linhasGasto.length === 0 ? (
             <p className="text-sm text-stone-500">Nenhum gasto lançado neste mês.</p>
           ) : (
             <ul className="divide-y divide-stone-100 text-sm">
-              {despesas.map((d) => (
+              {linhasGasto.map((d) => (
                 <li key={d.id} className="flex items-start gap-2 py-2">
                   <div className="min-w-0 flex-1">
                     <div>
-                      {formatarData(d.data)} · {d.categoria}
-                      {d.fornecedor && <span className="text-stone-500"> · {d.fornecedor}</span>}
+                      {formatarData(d.data)} · {d.titulo}
+                      {d.quem && <span className="text-stone-500"> · {d.quem}</span>}
                     </div>
-                    {(d.litros || d.leitura) && (
-                      <div className="text-xs text-stone-500">
-                        {[d.litros && `${formatarNumero(d.litros)} L`, d.leitura && textoLeitura(d.leitura, m.controle)].filter(Boolean).join(" · ")}
-                      </div>
-                    )}
+                    {d.detalhe && <div className="text-xs text-stone-500">{d.detalhe}</div>}
                     {d.descricao && <div className="text-stone-600">{d.descricao}</div>}
                   </div>
                   <span className="font-medium">{formatarDinheiro(d.valor)}</span>
-                  <BotaoAcao acao={excluirDespesa.bind(null, m.id, d.id)} variante="fantasma" className="h-8 px-2 text-xs" confirmar="Apagar esse gasto?">
+                  <BotaoAcao acao={d.apagar} variante="fantasma" className="h-8 px-2 text-xs" confirmar="Apagar esse gasto?">
                     Apagar
                   </BotaoAcao>
                 </li>

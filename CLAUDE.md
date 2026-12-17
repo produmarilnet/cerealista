@@ -42,6 +42,10 @@ no código continua `setor`.
   plantação), fica fora de `custosDasPlantacoes` e da escolha de insumo da plantação
   (`CATEGORIAS_DE_CUSTO` em `lib/insumos.ts`). A ficha do combustível tem a
   "Conferência" do mês: comprado × abastecido × o que cada máquina trabalhou (L/h, km/L…).
+  O gasto COMBUSTÍVEL da máquina (`/maquinas/[id]/despesa`) é o mesmo abastecimento:
+  pede os litros e o tipo (DIESEL S10 / S500, criados na migration 0007) e grava a saída
+  do insumo com a máquina, pelo preço médio das notas — não se digita valor. A ficha da
+  máquina lista esses abastecimentos junto com os gastos.
 
 - **Colaboradores** (`/colaboradores`, migration 0002 — ideia das 059, 064, 068, 069, 070
   e 098 do PRODUMAR).

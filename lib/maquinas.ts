@@ -24,6 +24,11 @@ export const CATEGORIAS_DESPESA = [
   "OUTRO",
 ] as const;
 
+/** O tipo do gasto é combustível? ("COMBUSTÍVEL", "combustivel", "Combustível do trator"…) */
+export function ehCombustivel(categoria: string): boolean {
+  return /^combust/i.test(categoria.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+}
+
 export const NOME_CONTROLE: Record<ControleMaquina, string> = {
   horimetro: "Horímetro (horas)",
   km: "Hodômetro (km)",
