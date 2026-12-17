@@ -38,7 +38,7 @@ export default async function SetoresPage() {
       </Titulo>
       <p className="-mt-2 mb-4 text-sm text-stone-500">
         Cada setor é uma plantação (ex.: Arroz no Marquinho). Tudo o que vai para ela vira custo: diárias e comida de quem
-        trabalhou, máquinas, sementes, adubo, ureia, defensivos, combustível e outros gastos.
+        trabalhou, máquinas, sementes, adubo, ureia, defensivos e outros gastos. O diesel fica à parte, só para conferência (a hora da máquina já inclui).
         {geral > 0 && (
           <>
             {" "}

@@ -17,7 +17,7 @@ export default async function InsumoNaPlantacaoPage({ params }: { params: { id: 
   const p = setores.find((s) => s.id === params.id);
   if (!p) notFound();
   const [insumos, maquinas] = await Promise.all([
-    sql<InsumoComSaldo[]>`select * from v_insumos where ativo order by categoria, nome`,
+    sql<InsumoComSaldo[]>`select * from v_insumos where ativo and categoria <> 'combustivel' order by categoria, nome`,
     sql<{ id: string; nome: string }[]>`select id, nome from maquinas where ativo order by nome`,
   ]);
   return (

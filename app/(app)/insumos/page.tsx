@@ -32,7 +32,8 @@ export default async function InsumosPage({ searchParams }: { searchParams: { to
       </Titulo>
       <p className="-mt-2 mb-4 text-sm text-stone-500">
         Semente, adubo, ureia, defensivo e combustível. A compra entra no saldo; o uso na plantação sai do saldo e vira
-        custo dela{verPreco && " pelo preço médio das compras"}.
+        custo dela{verPreco && " pelo preço médio das compras"}. O combustível é só conferência: o abastecimento se lança por
+        máquina e não entra no custo da plantação.
       </p>
 
       {insumos.length === 0 ? (

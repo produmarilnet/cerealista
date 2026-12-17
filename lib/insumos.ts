@@ -1,5 +1,5 @@
 import { formatarNumero } from "./utils";
-import type { CategoriaInsumo } from "./types";
+import { CATEGORIAS_INSUMO, type CategoriaInsumo } from "./types";
 
 export const NOME_CATEGORIA: Record<CategoriaInsumo, string> = {
   semente: "Semente",
@@ -25,7 +25,7 @@ export const DETALHE_CATEGORIA: Record<CategoriaInsumo, string> = {
   adubo: "NPK, plantio, cobertura…",
   ureia: "Ureia de cobertura.",
   defensivo: "Herbicida, fungicida, inseticida…",
-  combustivel: "Diesel e gasolina do tanque da fazenda.",
+  combustivel: "Diesel e gasolina do tanque da fazenda. Só para conferência: não entra no custo da plantação.",
   outro: "Calcário, óleo, adjuvante…",
 };
 
@@ -38,6 +38,13 @@ export const UNIDADE_PADRAO: Record<CategoriaInsumo, string> = {
   combustivel: "L",
   outro: "KG",
 };
+
+/**
+ * O que entra no custo da plantação. O combustível fica de fora: a hora da
+ * máquina já inclui o diesel, então o abastecimento é só para conferência
+ * (quanto comprou × quanto cada máquina abasteceu × quanto ela trabalhou).
+ */
+export const CATEGORIAS_DE_CUSTO = CATEGORIAS_INSUMO.filter((c) => c !== "combustivel");
 
 export const UNIDADES = ["KG", "SACO", "L", "T", "UN"] as const;
 

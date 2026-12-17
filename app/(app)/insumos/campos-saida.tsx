@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Passo } from "@/components/assistente";
 import { EscolherUm } from "@/components/escolher";
-import { AreaTexto, Campo, Rotulo, Selecao } from "@/components/ui";
+import { AreaTexto, Campo, Rotulo } from "@/components/ui";
 import { NOME_CATEGORIA, textoQtd } from "@/lib/insumos";
 import type { InsumoComSaldo, Setor } from "@/lib/types";
 
 /**
  * O que foi para a plantação. Vem da ficha do insumo (insumo fixo) ou da
- * plantação (plantação fixa); o outro se escolhe aqui.
+ * plantação (plantação fixa); o outro se escolhe aqui. Combustível é
+ * abastecimento: pede a máquina no lugar da plantação e não vira custo dela.
  */
 export function CamposSaida({
   insumos,
@@ -30,6 +31,7 @@ export function CamposSaida({
 }) {
   const [insumoId, setInsumoId] = useState(insumoFixo ?? "");
   const insumo = insumos.find((i) => i.id === insumoId);
+  const diesel = insumo?.categoria === "combustivel";
   return (
     <>
       {insumoFixo ? (
@@ -55,7 +57,17 @@ export function CamposSaida({
         </Passo>
       )}
 
-      {setorFixo ? (
+      {diesel ? (
+        <Passo titulo="Máquina" dica="Qual máquina abasteceu. O diesel é só para conferência: não entra no custo da plantação.">
+          <EscolherUm
+            name="maquina_id"
+            rotulo="Máquina"
+            obrigatorio
+            mensagem="Escolha a máquina."
+            opcoes={maquinas.map((m) => ({ valor: m.id, texto: m.nome }))}
+          />
+        </Passo>
+      ) : setorFixo ? (
         <input type="hidden" name="setor_id" value={setorFixo} />
       ) : (
         <Passo titulo="Plantação" dica="Para onde foi. É para lá que vai o custo.">
@@ -74,20 +86,8 @@ export function CamposSaida({
           <Campo name="data" type="date" max={hoje} defaultValue={hoje} required />
         </Rotulo>
         <Rotulo texto={`Quantidade${insumo ? ` (${insumo.unidade})` : ""}`}>
-          <Campo name="quantidade" inputMode="decimal" voz={false} placeholder="Ex.: 500" autoComplete="off" required />
+          <Campo name="quantidade" inputMode="decimal" voz={false} placeholder={diesel ? "Ex.: 200" : "Ex.: 500"} autoComplete="off" required />
         </Rotulo>
-        {insumo?.categoria === "combustivel" && (
-          <Rotulo texto="Em que máquina (opcional)">
-            <Selecao name="maquina_id" defaultValue="">
-              <option value="">Nenhuma</option>
-              {maquinas.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </Selecao>
-          </Rotulo>
-        )}
         {verPreco && insumo && !insumo.preco_medio && (
           <Rotulo texto={`Preço por ${insumo.unidade} (opcional)`}>
             <Campo name="valor_unitario" inputMode="decimal" placeholder="0,00" autoComplete="off" />
@@ -97,7 +97,7 @@ export function CamposSaida({
 
       <Passo titulo="Detalhe">
         <Rotulo texto="Detalhe (opcional)">
-          <AreaTexto name="descricao" rows={2} placeholder="Ex.: cobertura do talhão 2" />
+          <AreaTexto name="descricao" rows={2} placeholder={diesel ? "Ex.: tanque cheio para gradear" : "Ex.: cobertura do talhão 2"} />
         </Rotulo>
       </Passo>
     </>

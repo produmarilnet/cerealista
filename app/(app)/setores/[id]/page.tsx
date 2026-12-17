@@ -4,10 +4,10 @@ import { Package, Pencil, Receipt, Tractor, UtensilsCrossed } from "lucide-react
 import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { pode } from "@/lib/permissoes";
-import { NOME_CATEGORIA_PLURAL, textoQtd } from "@/lib/insumos";
+import { CATEGORIAS_DE_CUSTO, NOME_CATEGORIA_PLURAL, textoQtd } from "@/lib/insumos";
 import { textoColheita, textoQuantidade } from "@/lib/maquinas";
 import { custoVazio, custosDasPlantacoes } from "@/lib/setores";
-import { CATEGORIAS_INSUMO, type Cobranca, type GastoPlantacao, type Plantacao } from "@/lib/types";
+import { type Cobranca, type GastoPlantacao, type Plantacao } from "@/lib/types";
 import { cn, formatarData, formatarDinheiro, formatarNumero, hoje, limitesDoMes, nomeDoMes } from "@/lib/utils";
 import { BotaoAcao } from "@/components/formulario";
 import { NavegarMes, Voltar, mesDaUrl } from "@/components/navegar";
@@ -64,7 +64,7 @@ export default async function PlantacaoPage({ params, searchParams }: { params: 
     sql<Saida[]>`
       select x.id, i.nome as insumo, i.unidade, x.data, x.quantidade, x.valor_total, q.nome as maquina, x.descricao
       from insumo_movimentos x join insumos i on i.id = x.insumo_id left join maquinas q on q.id = x.maquina_id
-      where x.tipo = 'saida' and x.setor_id = ${p.id} and x.data between ${periodo.inicio} and ${periodo.fim}
+      where x.tipo = 'saida' and i.categoria <> 'combustivel' and x.setor_id = ${p.id} and x.data between ${periodo.inicio} and ${periodo.fim}
       order by x.data desc, x.criado_em desc limit 300`,
     sql<GastoPlantacao[]>`
       select * from setor_gastos where setor_id = ${p.id} and data between ${periodo.inicio} and ${periodo.fim}
@@ -82,7 +82,7 @@ export default async function PlantacaoPage({ params, searchParams }: { params: 
     { rotulo: "Diárias", valor: c.diarias, detalhe: plural(c.dias, "dia", "dias") },
     { rotulo: "Comida", valor: c.comida, detalhe: plural(c.quentinhas, "quentinha", "quentinhas") },
     { rotulo: "Máquinas", valor: c.maquinas },
-    ...CATEGORIAS_INSUMO.map((cat) => ({ rotulo: NOME_CATEGORIA_PLURAL[cat], valor: c.insumos[cat] })),
+    ...CATEGORIAS_DE_CUSTO.map((cat) => ({ rotulo: NOME_CATEGORIA_PLURAL[cat], valor: c.insumos[cat] })),
     { rotulo: "Outros gastos", valor: c.outros },
   ];
 

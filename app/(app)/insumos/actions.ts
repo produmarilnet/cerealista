@@ -111,6 +111,8 @@ const esquemaSaida = z.object({
  * Foi para a plantação: sai do saldo e o custo (quantidade × preço médio das
  * compras de hoje) entra na plantação. Sem compra lançada, vale o preço
  * digitado (ou zero, e o custo fica para quando corrigirem).
+ * Combustível é diferente: é abastecimento de máquina, só para conferência, e
+ * não vai para plantação nenhuma (a hora da máquina já inclui o diesel).
  * `voltar`: "insumo" volta para a ficha do insumo; "plantacao", para a plantação.
  */
 export async function lancarSaida(voltar: "insumo" | "plantacao", _: Resultado, dados: FormData): Promise<Resultado> {
@@ -119,11 +121,14 @@ export async function lancarSaida(voltar: "insumo" | "plantacao", _: Resultado, 
   if (!lido.success) return erroDeValidacao(lido.error);
   const s = lido.data;
   if (!s.insumo_id) return { ok: false, erro: "Escolha o insumo." };
-  if (!s.setor_id) return { ok: false, erro: "Escolha a plantação." };
   if (!s.quantidade || s.quantidade <= 0) return { ok: false, erro: "Informe a quantidade." };
 
   const [insumo] = await sql<InsumoComSaldo[]>`select * from v_insumos where id = ${s.insumo_id}`;
   if (!insumo) return { ok: false, erro: "Esse insumo não existe mais." };
+  // combustível é abastecimento de máquina, só para conferência: não vai para plantação nenhuma
+  const diesel = insumo.categoria === "combustivel";
+  if (diesel && !s.maquina_id) return { ok: false, erro: "Escolha a máquina que abasteceu." };
+  if (!diesel && !s.setor_id) return { ok: false, erro: "Escolha a plantação." };
   let unitario = insumo.preco_medio;
   if (!unitario && s.valor_unitario) {
     const v = lerDinheiro(s.valor_unitario);
@@ -132,10 +137,10 @@ export async function lancarSaida(voltar: "insumo" | "plantacao", _: Resultado, 
   }
   await sql`
     insert into insumo_movimentos (insumo_id, tipo, data, quantidade, valor_unitario, setor_id, maquina_id, descricao, criado_por)
-    values (${insumo.id}, 'saida', ${s.data}, ${s.quantidade}, ${unitario}, ${s.setor_id},
-            ${insumo.categoria === "combustivel" ? s.maquina_id : null}, ${s.descricao}, ${eu.id})`;
+    values (${insumo.id}, 'saida', ${s.data}, ${s.quantidade}, ${unitario}, ${diesel ? null : s.setor_id},
+            ${diesel ? s.maquina_id : null}, ${s.descricao}, ${eu.id})`;
   atualizarTelas();
-  redirect(voltar === "plantacao" ? `/setores/${s.setor_id}` : `/insumos/${insumo.id}`);
+  redirect(voltar === "plantacao" && !diesel ? `/setores/${s.setor_id}` : `/insumos/${insumo.id}`);
 }
 
 /** Apaga uma compra ou um uso lançado errado. Compra só quem cuida do cadastro. */

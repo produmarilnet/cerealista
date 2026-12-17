@@ -22,7 +22,7 @@ export default async function SaidaInsumoPage({ params }: { params: { id: string
   return (
     <>
       <Voltar href={`/insumos/${i.id}`}>{i.nome}</Voltar>
-      <Titulo>Usar {i.nome} na plantação</Titulo>
+      <Titulo>{i.categoria === "combustivel" ? `Abastecer com ${i.nome}` : `Usar ${i.nome} na plantação`}</Titulo>
       <Cartao className="max-w-xl">
         <Assistente acao={lancarSaida.bind(null, "insumo")} textoBotao="Lançar">
           <CamposSaida insumos={[i]} setores={setores} maquinas={maquinas} insumoFixo={i.id} hoje={hoje()} verPreco={pode(eu.papel, "gerenciarInsumos")} />

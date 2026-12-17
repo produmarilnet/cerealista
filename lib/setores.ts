@@ -60,7 +60,8 @@ export async function custosDasPlantacoes(periodo?: { inicio: string; fim: strin
     union all
     select m.setor_id, 'insumo:' || i.categoria, sum(m.valor_total), sum(m.quantidade)::float
       from insumo_movimentos m join insumos i on i.id = m.insumo_id
-      where m.tipo = 'saida' and m.data between ${ini} and ${fim} group by m.setor_id, i.categoria
+      where m.tipo = 'saida' and i.categoria <> 'combustivel' -- diesel é só conferência (a hora da máquina já inclui)
+        and m.data between ${ini} and ${fim} group by m.setor_id, i.categoria
     union all
     select setor_id, 'outros', sum(valor), count(*)::float
       from setor_gastos where data between ${ini} and ${fim} group by setor_id`;

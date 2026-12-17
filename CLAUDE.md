@@ -37,7 +37,11 @@ no código continua `setor`.
   adubo, ureia, defensivo, combustível e outro. Entrada = compra (valor total ÷
   quantidade); saída = uso na plantação, gravada com o preço médio das compras no dia
   (sem compra, o preço digitado). Saldo pode ficar negativo (aviso de compra faltando).
-  O combustível pode dizer em que máquina foi.
+  **Combustível é só conferência** (pedido do dono, 17/12/2026: a hora da máquina já
+  inclui o diesel): a saída dele é abastecimento de máquina (máquina obrigatória, sem
+  plantação), fica fora de `custosDasPlantacoes` e da escolha de insumo da plantação
+  (`CATEGORIAS_DE_CUSTO` em `lib/insumos.ts`). A ficha do combustível tem a
+  "Conferência" do mês: comprado × abastecido × o que cada máquina trabalhou (L/h, km/L…).
 
 - **Colaboradores** (`/colaboradores`, migration 0002 — ideia das 059, 064, 068, 069, 070
   e 098 do PRODUMAR).
