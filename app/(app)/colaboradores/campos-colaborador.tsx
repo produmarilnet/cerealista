@@ -10,7 +10,15 @@ import { TIPOS_COLABORADOR, type Colaborador, type Setor, type TipoColaborador }
 import { dinheiroParaCampo, mascaraCpf, mascaraTelefone } from "@/lib/utils";
 
 /** Os passos do cadastro — iguais para colaborador novo e para corrigir. */
-export function CamposColaborador({ colaborador, setores }: { colaborador?: Colaborador; setores: Setor[] }) {
+export function CamposColaborador({
+  colaborador,
+  setores,
+  nomeInicial,
+}: {
+  colaborador?: Colaborador;
+  setores: Setor[];
+  nomeInicial?: string; // pessoa da comida que ainda não tem ficha
+}) {
   const [tipo, setTipo] = useState<TipoColaborador>(colaborador?.tipo ?? "diarista");
   const novo = !colaborador;
 
@@ -18,7 +26,7 @@ export function CamposColaborador({ colaborador, setores }: { colaborador?: Cola
     <>
       <Passo titulo="Nome">
         <Rotulo texto="Nome completo">
-          <Campo name="nome" defaultValue={colaborador?.nome} autoComplete="off" required minLength={3} />
+          <Campo name="nome" defaultValue={colaborador?.nome ?? nomeInicial} autoComplete="off" required minLength={3} />
         </Rotulo>
         <Rotulo texto="Apelido (opcional)">
           <Campo name="apelido" defaultValue={colaborador?.apelido ?? ""} autoComplete="off" />

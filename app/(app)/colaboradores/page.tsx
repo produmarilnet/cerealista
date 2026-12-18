@@ -16,9 +16,16 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const verDinheiro = pode(eu.papel, "pagarColaboradores");
   const desligados = searchParams.ver === "desligados";
 
-  const [colaboradores, setores] = await Promise.all([
+  const fazFicha = !desligados && pode(eu.papel, "gerenciarColaboradores");
+  const [colaboradores, setores, semFicha] = await Promise.all([
     sql<ColaboradorComSaldo[]>`select * from v_colaboradores where ativo = ${!desligados} order by nome`,
     listarSetores(),
+    // gente da lista da comida que não tem ficha: pode ter sido posta lá achando que era o cadastro
+    fazFicha
+      ? sql<{ id: string; nome: string; observacao: string | null }[]>`
+          select id, nome, observacao from alimentacao_pessoas
+          where ativo and colaborador_id is null order by nome`
+      : Promise.resolve([]),
   ]);
   const nomeSetor = nomesDosSetores(setores);
   const totalSaldo = colaboradores.reduce((s, c) => s + Math.max(0, c.saldo), 0);
@@ -72,6 +79,29 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
           {azuis} {azuis === 1 ? "diária azul" : "diárias azuis"} da comida esperando o &quot;dia todo&quot; ou &quot;meia&quot;. Confirme na
           ficha de cada um ou na Alimentação.
         </p>
+      )}
+
+      {semFicha.length > 0 && (
+        <div className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>
+            Na lista da comida, mas sem ficha de colaborador (não aparecem aqui). Se trabalham para a cerealista, faça a
+            ficha — a comida dos últimos 7 dias vira diária azul:
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {semFicha.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/colaboradores/novo?nome=${encodeURIComponent(p.nome)}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-3 py-1 hover:bg-amber-100"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {p.nome}
+                  {p.observacao && <span className="text-amber-700">({p.observacao})</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <Cartao className="p-0">

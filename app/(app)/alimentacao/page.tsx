@@ -30,11 +30,26 @@ export default async function AlimentacaoPage({
       <Voltar href="/">Início</Voltar>
       <Titulo
         acao={
-          pode(eu.papel, "marcarAlimentacao") && (
-            <Link href="/alimentacao/pessoas/nova" className={classeBotao("azul")}>
-              <Plus className="h-4 w-4" />
-              Colaborador
-            </Link>
+          // "Colaborador" faz a ficha de verdade (aparece em Colaboradores e já entra na lista
+          // da comida); quem só vem comer (motorista, visita) entra por "Só come".
+          // O encarregado não cadastra ficha: para ele o botão põe só na lista da comida.
+          pode(eu.papel, "gerenciarColaboradores") ? (
+            <div className="flex flex-wrap gap-2">
+              <Link href="/alimentacao/pessoas/nova" className={classeBotao("secundario")}>
+                Só come
+              </Link>
+              <Link href="/colaboradores/novo?de=alimentacao" className={classeBotao("azul")}>
+                <Plus className="h-4 w-4" />
+                Colaborador
+              </Link>
+            </div>
+          ) : (
+            pode(eu.papel, "marcarAlimentacao") && (
+              <Link href="/alimentacao/pessoas/nova" className={classeBotao("azul")}>
+                <Plus className="h-4 w-4" />
+                Colaborador
+              </Link>
+            )
           )
         }
       >

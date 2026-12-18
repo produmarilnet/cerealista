@@ -77,14 +77,15 @@ export async function salvarColaborador(id: string | null, _: Resultado, dados: 
              ${c.valor_diaria}, ${salario}, ${c.setor_id}, ${c.observacoes}, ${eu.id})
           returning id`;
         if (c.come === "sim") {
-          // Quem já estava na lista da comida com o mesmo nome se liga à ficha
-          // (e a comida dos últimos 7 dias vira diária azul); se não, entra na lista.
+          // Quem já estava na lista da comida com o mesmo nome (ou com o apelido) se liga à
+          // ficha (e a comida dos últimos 7 dias vira diária azul); se não, entra na lista.
           const [pessoa] = await tx<{ id: string }[]>`
             update alimentacao_pessoas set colaborador_id = ${novo.id}, ativo = true
             where id = (
               select id from alimentacao_pessoas
-              where colaborador_id is null and upper(trim(nome)) = ${c.nome}
-              order by ativo desc, criado_em limit 1
+              where colaborador_id is null
+                and (upper(trim(nome)) = ${c.nome} or upper(trim(nome)) = ${c.apelido ?? c.nome})
+              order by upper(trim(nome)) = ${c.nome} desc, ativo desc, criado_em limit 1
             )
             returning id`;
           if (pessoa) await diariasDosUltimosDias(tx, pessoa.id, hoje(), { id: eu.id, nome: eu.nome });
