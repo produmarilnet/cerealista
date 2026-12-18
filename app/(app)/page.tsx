@@ -1,11 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarCheck, HardHat, Timer, Tractor, UtensilsCrossed } from "lucide-react";
+import { CalendarCheck, HardHat, Layers, Package, Timer, Tractor, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { pode } from "@/lib/permissoes";
+import { pode, type Permissao } from "@/lib/permissoes";
 import { dataLonga, formatarDinheiro, formatarNumero, hoje, limitesDoMes } from "@/lib/utils";
-import { Aviso, Cartao, Titulo, classeBotao } from "@/components/ui";
+import { Aviso, Cartao, Titulo } from "@/components/ui";
+
+/**
+ * Os módulos na tela inicial, em quadros de ícone e nome como no PRODUMAR.
+ * Cada um vê só os que pode abrir. Módulo novo ganha uma linha aqui e outra no
+ * menu (layout.tsx).
+ */
+const MODULOS: { href: string; nome: string; icone: LucideIcon; cor: string; permissao: Permissao }[] = [
+  { href: "/alimentacao", nome: "Presença e comida", icone: UtensilsCrossed, cor: "bg-orange-50 text-orange-600", permissao: "verAlimentacao" },
+  { href: "/colaboradores", nome: "Colaboradores", icone: HardHat, cor: "bg-sky-50 text-sky-600", permissao: "verColaboradores" },
+  { href: "/maquinas", nome: "Máquinas", icone: Tractor, cor: "bg-green-50 text-green-700", permissao: "verMaquinas" },
+  { href: "/servicos", nome: "Serviço das máquinas", icone: Timer, cor: "bg-amber-50 text-amber-600", permissao: "operarMaquina" },
+  { href: "/setores", nome: "Setores", icone: Layers, cor: "bg-emerald-50 text-emerald-600", permissao: "verSetores" },
+  { href: "/insumos", nome: "Insumos", icone: Package, cor: "bg-violet-50 text-violet-600", permissao: "verInsumos" },
+  { href: "/colaboradores/lancar-dia", nome: "Lançar o dia", icone: CalendarCheck, cor: "bg-rose-50 text-rose-600", permissao: "lancarDiarias" },
+  { href: "/usuarios", nome: "Usuários", icone: Users, cor: "bg-stone-100 text-stone-600", permissao: "gerenciarUsuarios" },
+];
 
 export default async function PainelPage({ searchParams }: { searchParams: { "sem-permissao"?: string } }) {
   const eu = await exigirUsuario();
@@ -46,32 +62,20 @@ export default async function PainelPage({ searchParams }: { searchParams: { "se
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {pode(eu.papel, "marcarAlimentacao") && (
-          <Link href="/alimentacao" className={classeBotao()}>
-            <UtensilsCrossed className="h-4 w-4" />
-            Presença e comida
+      <nav aria-label="Módulos" className="mb-5 grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        {MODULOS.filter((m) => pode(eu.papel, m.permissao)).map((m) => (
+          <Link
+            key={m.href}
+            href={m.href}
+            className="flex min-h-[104px] flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-2 py-3 text-center shadow-sm transition-all hover:border-marca-300 hover:shadow-md active:scale-[0.97]"
+          >
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${m.cor}`}>
+              <m.icone className="h-6 w-6" />
+            </span>
+            <span className="text-[12px] font-semibold leading-tight text-stone-800 sm:text-[13px]">{m.nome}</span>
           </Link>
-        )}
-        {pode(eu.papel, "lancarDiarias") && (
-          <Link href="/colaboradores/lancar-dia" className={classeBotao("secundario")}>
-            <CalendarCheck className="h-4 w-4" />
-            Lançar o dia
-          </Link>
-        )}
-        {pode(eu.papel, "operarMaquina") && (
-          <Link href="/servicos" className={classeBotao("secundario")}>
-            <Timer className="h-4 w-4" />
-            Serviço das máquinas
-          </Link>
-        )}
-        {pode(eu.papel, "lancarUsoMaquina") && (
-          <Link href="/maquinas" className={classeBotao("secundario")}>
-            <Tractor className="h-4 w-4" />
-            Uso de máquina
-          </Link>
-        )}
-      </div>
+        ))}
+      </nav>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Cartao>
