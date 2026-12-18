@@ -15,6 +15,8 @@ export type Usuario = {
   email: string;
   papel: Papel;
   ativo: boolean;
+  /** A ficha de quem entra com este login (migration 0008): é por ela que a ordem da máquina chega. */
+  colaborador_id: string | null;
 };
 
 // ── Setores (migration 0001) ───────────────────────────────────────────────

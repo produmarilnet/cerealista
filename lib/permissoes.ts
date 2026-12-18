@@ -30,6 +30,8 @@ export const PODE = {
   // o serviço com horímetro: iniciar, pausar, continuar e finalizar. O operador
   // só mexe no serviço que ele abriu; os outros, em qualquer um.
   operarMaquina: ["admin", "financeiro", "encarregado", "operador"],
+  // a ordem: mandar uma máquina e um colaborador para uma plantação (o operador inicia)
+  direcionarMaquina: ["admin", "financeiro", "encarregado"],
   // cadastro, valor da hora e despesas (combustível, manutenção…)
   gerenciarMaquinas: ["admin", "financeiro"],
 

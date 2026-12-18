@@ -89,9 +89,15 @@ no código continua `setor`.
   - Finalizar grava um `maquina_usos` (valor da hora da ficha) na plantação e liga em
     `uso_id`. Apagar o uso depois não reabre o serviço.
   - Papel **operador** (só `operarMaquina`): o painel dele redireciona para `/servicos`,
-    vê e mexe só nos serviços que ele abriu (`usuario_id`), não vê valores. Admin,
-    financeiro e encarregado iniciam por qualquer um (escolhem o operador) e podem
-    apagar serviço aberto por engano.
+    vê e mexe só nos serviços que ele abriu (`usuario_id`) ou que são da ficha dele
+    (`operador_id`), não vê valores. Admin, financeiro e encarregado iniciam por
+    qualquer um (escolhem o operador) e podem apagar serviço aberto por engano.
+  - **Ordem** (`maquina_ordens`, migration 0008, pedido do dono em 18/12/2026): o
+    encarregado direciona máquina + colaborador → plantação (`/servicos/direcionar`); a
+    ordem aparece na tela do operador, que toca em Iniciar e só anota o horímetro
+    (`iniciarOrdem`, que cria o serviço e grava `servico_id` na ordem). `servico_id`
+    vazio = esperando; serviço apagado devolve a ordem para a espera. Chega no celular
+    certo por `usuarios.colaborador_id` (login ↔ ficha, ligado em Usuários).
   - `v_maquinas.leitura_atual` conta as leituras dos serviços e das pausas.
 
 ## Papéis

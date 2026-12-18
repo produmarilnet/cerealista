@@ -21,7 +21,7 @@ export async function gerarHashDeSenha(senha: string): Promise<string> {
 /** Confere email e senha; devolve o usuário ou null. */
 export async function conferirLogin(email: string, senha: string): Promise<Usuario | null> {
   const [linha] = await sql<(Usuario & { senha_hash: string })[]>`
-    select id, nome, email, papel, ativo, senha_hash
+    select id, nome, email, papel, ativo, colaborador_id, senha_hash
     from usuarios where email = ${email.trim().toLowerCase()}`;
   if (!linha || !linha.ativo) return null;
   if (!(await bcrypt.compare(senha, linha.senha_hash))) return null;
@@ -57,7 +57,7 @@ export async function usuarioAtual(): Promise<Usuario | null> {
   const token = cookies().get(COOKIE_SESSAO)?.value;
   if (!token) return null;
   const [usuario] = await sql<Usuario[]>`
-    select u.id, u.nome, u.email, u.papel, u.ativo
+    select u.id, u.nome, u.email, u.papel, u.ativo, u.colaborador_id
     from sessoes s join usuarios u on u.id = s.usuario_id
     where s.token_hash = ${hashDoToken(token)} and s.expira_em > now() and u.ativo`;
   return usuario ?? null;

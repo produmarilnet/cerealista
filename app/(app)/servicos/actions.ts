@@ -7,25 +7,29 @@ import { sql } from "@/lib/db";
 import { exigirUsuario } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { erroDeValidacao, type Resultado } from "@/lib/resultado";
-import { idOpcional, lerFormulario, numeroOpcional, opcional, opcionalMaiusculo } from "@/lib/campos";
+import { data, idOpcional, lerFormulario, numeroOpcional, opcional, opcionalMaiusculo } from "@/lib/campos";
 import { horasTrabalhadas, textoLeitura, ultimaLeitura } from "@/lib/servicos";
 import type { Maquina, PausaServico, ServicoMaquina, Usuario } from "@/lib/types";
 import { hoje } from "@/lib/utils";
+import { ordensEsperando } from "./dados";
 
 // O serviço da máquina com horímetro, como no PRODUMAR: INICIAR (horímetro de
 // partida) → PAUSAR / CONTINUAR quantas vezes precisar → FINALIZAR (horímetro
 // final). Ao finalizar, as horas viram um uso da máquina na plantação.
+// Antes disso o encarregado pode DIRECIONAR: a ordem diz a máquina, o
+// colaborador e a plantação, e o operador inicia só com o horímetro.
 
 function atualizarTelas() {
   revalidatePath("/", "layout");
 }
 
-/** O serviço aberto, se este usuário pode mexer nele (o operador, só no que ele abriu). */
+/** O serviço aberto, se este usuário pode mexer nele (o operador, só no que ele abriu ou no da ficha dele). */
 async function servicoAberto(id: string, eu: Usuario) {
   const [s] = await sql<ServicoMaquina[]>`
     select * from maquina_servicos where id = ${id} and finalizado_em is null`.catch(() => []);
   if (!s) return { erro: "Esse serviço já foi finalizado ou não existe mais." } as const;
-  if (eu.papel === "operador" && s.usuario_id !== eu.id) return { erro: "Esse serviço é de outro operador." } as const;
+  const meu = s.usuario_id === eu.id || (!!eu.colaborador_id && s.operador_id === eu.colaborador_id);
+  if (eu.papel === "operador" && !meu) return { erro: "Esse serviço é de outro operador." } as const;
   const pausas = await sql<PausaServico[]>`
     select * from maquina_servico_pausas where servico_id = ${s.id} order by numero`;
   return { servico: s, pausas } as const;
@@ -33,7 +37,107 @@ async function servicoAberto(id: string, eu: Usuario) {
 
 const leitura = numeroOpcional("Horímetro inválido.");
 
+const SO_POR_HORA = "Essa máquina não é cobrada por hora: lance o uso dela pela ficha da máquina.";
+
+/** Só máquina com relógio e cobrada por hora (ou km) tem o serviço com horímetro. */
+function temServico(m: Maquina): boolean {
+  return m.controle !== "nenhum" && (m.cobranca === "hora" || m.cobranca === "km");
+}
+
+// ── DIRECIONAR (a ordem) ───────────────────────────────────────────────────
+
+const esquemaOrdem = z.object({
+  maquina_id: idOpcional,
+  colaborador_id: idOpcional,
+  setor_id: idOpcional,
+  data: data("Escolha o dia do serviço."),
+  descricao: opcional(500),
+});
+
+/** Manda uma máquina e um colaborador para uma plantação; a ordem fica esperando o operador iniciar. */
+export async function direcionarMaquina(_: Resultado, dados: FormData): Promise<Resultado> {
+  const eu = await exigirUsuario("direcionarMaquina");
+  const lido = lerFormulario(esquemaOrdem, dados);
+  if (!lido.success) return erroDeValidacao(lido.error);
+  const o = lido.data;
+  if (!o.maquina_id) return { ok: false, erro: "Escolha a máquina." };
+  if (!o.colaborador_id) return { ok: false, erro: "Escolha o colaborador." };
+  if (!o.setor_id) return { ok: false, erro: "Escolha a plantação." };
+  if (o.data < hoje()) return { ok: false, erro: "Esse dia já passou: escolha hoje ou um dia à frente." };
+
+  const [[m], [c], [t], [igual]] = await Promise.all([
+    sql<Maquina[]>`select * from maquinas where id = ${o.maquina_id} and ativo`,
+    sql<{ nome: string }[]>`select nome from colaboradores where id = ${o.colaborador_id} and ativo`,
+    sql<{ nome: string }[]>`select nome from setores where id = ${o.setor_id} and ativo`,
+    // toque repetido: a mesma ordem já está esperando
+    sql`
+      select 1 from maquina_ordens
+      where servico_id is null and maquina_id = ${o.maquina_id} and colaborador_id = ${o.colaborador_id}
+        and setor_id = ${o.setor_id} and data = ${o.data}`,
+  ]);
+  if (!m) return { ok: false, erro: "Essa máquina não está mais na lista." };
+  if (!temServico(m)) return { ok: false, erro: SO_POR_HORA };
+  if (!c) return { ok: false, erro: "Esse colaborador não está mais na equipe." };
+  if (!t) return { ok: false, erro: "Essa plantação não está mais na lista." };
+  if (igual) return { ok: false, erro: `${c.nome} já tem essa ordem esperando: ${m.nome} em ${t.nome}.` };
+
+  await sql`
+    insert into maquina_ordens (maquina_id, colaborador_id, setor_id, data, descricao, criado_por)
+    values (${o.maquina_id}, ${o.colaborador_id}, ${o.setor_id}, ${o.data}, ${o.descricao}, ${eu.id})`;
+  atualizarTelas();
+  redirect("/servicos?direcionou=1");
+}
+
+/** Tira uma ordem que ainda não começou. */
+export async function cancelarOrdem(id: string): Promise<void> {
+  await exigirUsuario("direcionarMaquina");
+  await sql`delete from maquina_ordens where id = ${id} and servico_id is null`;
+  atualizarTelas();
+}
+
 // ── INICIAR ────────────────────────────────────────────────────────────────
+
+/** Inicia a ordem: a máquina, a plantação e o que fazer já vêm dela; só falta o horímetro. */
+export async function iniciarOrdem(id: string, _: Resultado, dados: FormData): Promise<Resultado> {
+  const eu = await exigirUsuario("operarMaquina");
+  const lido = lerFormulario(z.object({ leitura }), dados);
+  if (!lido.success) return erroDeValidacao(lido.error);
+  const inicial = lido.data.leitura;
+  if (inicial === null) return { ok: false, erro: "Anote o horímetro da máquina." };
+
+  const sumiu = { ok: false, erro: "Essa ordem já foi iniciada ou foi cancelada." };
+  const [ordem] = await ordensEsperando(eu, id);
+  if (!ordem) return sumiu;
+  const [m] = await sql<Maquina[]>`select * from maquinas where id = ${ordem.maquina_id} and ativo`;
+  if (!m) return { ok: false, erro: "Essa máquina não está mais na lista." };
+  if (!temServico(m)) return { ok: false, erro: SO_POR_HORA };
+
+  let novo: string | null;
+  try {
+    novo = await sql.begin(async (tx) => {
+      // segura a ordem: dois toques (ou o encarregado apagando na mesma hora) não abrem dois serviços
+      const [presa] = await tx`select id from maquina_ordens where id = ${ordem.id} and servico_id is null for update`;
+      if (!presa) return null;
+      const [linha] = await tx<{ id: string }[]>`
+        insert into maquina_servicos
+          (maquina_id, setor_id, operador_id, operador_nome, usuario_id, data, descricao, leitura_inicial)
+        select o.maquina_id, o.setor_id, o.colaborador_id, c.nome, ${eu.id}, ${hoje()}, o.descricao, ${inicial}
+        from maquina_ordens o join colaboradores c on c.id = o.colaborador_id
+        where o.id = ${ordem.id}
+        returning id`;
+      await tx`update maquina_ordens set servico_id = ${linha.id} where id = ${ordem.id}`;
+      return linha.id;
+    });
+  } catch (e) {
+    if (String(e).includes("maquina_servicos_aberto_uq")) {
+      return { ok: false, erro: `${m.nome} está em outro serviço. Ele precisa ser finalizado antes de começar este.` };
+    }
+    throw e;
+  }
+  if (!novo) return sumiu;
+  atualizarTelas();
+  redirect(`/servicos#s-${novo}`);
+}
 
 const esquemaInicio = z.object({
   maquina_id: idOpcional,
@@ -55,12 +159,10 @@ export async function iniciarServico(_: Resultado, dados: FormData): Promise<Res
 
   const [m] = await sql<Maquina[]>`select * from maquinas where id = ${s.maquina_id} and ativo`;
   if (!m) return { ok: false, erro: "Essa máquina não está mais na lista." };
-  if (m.controle === "nenhum" || (m.cobranca !== "hora" && m.cobranca !== "km")) {
-    return { ok: false, erro: "Essa máquina não é cobrada por hora: lance o uso dela pela ficha da máquina." };
-  }
+  if (!temServico(m)) return { ok: false, erro: SO_POR_HORA };
 
   // o operador é quem está no celular; o encarregado diz quem é
-  let operadorId = eu.papel === "operador" ? null : s.operador_id;
+  let operadorId = eu.papel === "operador" ? eu.colaborador_id : s.operador_id;
   let operador = eu.papel === "operador" ? eu.nome.toUpperCase() : s.operador_nome;
   if (operadorId) {
     const [c] = await sql<{ nome: string }[]>`select nome from colaboradores where id = ${operadorId}`;
@@ -77,6 +179,15 @@ export async function iniciarServico(_: Resultado, dados: FormData): Promise<Res
         (${m.id}, ${s.setor_id}, ${operadorId}, ${operador}, ${eu.id}, ${hoje()}, ${s.descricao}, ${s.leitura_inicial})
       returning id`;
     novo = linha.id;
+    // começou por aqui o que já estava numa ordem: ela não fica esperando à toa
+    await sql`
+      update maquina_ordens set servico_id = ${novo}
+      where id = (
+        select id from maquina_ordens
+        where servico_id is null and maquina_id = ${m.id} and setor_id = ${s.setor_id}
+          and colaborador_id = ${operadorId} and data <= ${hoje()}
+        order by data, criado_em limit 1
+      )`;
   } catch (e) {
     if (String(e).includes("maquina_servicos_aberto_uq")) {
       return { ok: false, erro: `${m.nome} já está em serviço. Finalize o serviço aberto antes de começar outro.` };

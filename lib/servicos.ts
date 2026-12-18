@@ -3,6 +3,9 @@ import { formatarNumero } from "./utils";
 // Contas do serviço da máquina (migration 0006). Sem "server-only": as telas
 // do celular também usam.
 
+/** Os serviços de todo dia, para escolher com um toque. */
+export const SERVICOS_COMUNS = ["GRADEAR", "PLANTAR", "PULVERIZAR", "ADUBAR", "PASSAR ROLO", "TRANSPORTE"];
+
 type Pausa = { leitura_pausa: number; leitura_volta: number | null };
 
 /**

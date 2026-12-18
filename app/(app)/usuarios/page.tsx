@@ -4,23 +4,33 @@ import { cn } from "@/lib/utils";
 import { NOME_PAPEL, PAPEIS, type Usuario } from "@/lib/types";
 import { BotaoAcao } from "@/components/formulario";
 import { Cartao, Etiqueta, Titulo } from "@/components/ui";
-import { alternarAtivo, criarUsuario, mudarPapel, redefinirSenha } from "./actions";
-import { NovoUsuario, TrocarSenha } from "./acesso-usuario";
+import { alternarAtivo, criarUsuario, ligarFicha, mudarPapel, redefinirSenha } from "./actions";
+import { LigarFicha, NovoUsuario, TrocarSenha } from "./acesso-usuario";
 import { Voltar } from "@/components/navegar";
 
 const O_QUE_CADA_UM_FAZ: Record<string, string> = {
   admin: "Tudo, inclusive cadastrar usuários.",
   financeiro:
     "Cadastra colaboradores, setores e máquinas, lança vales e faz os acertos; também marca diária, comida e uso de máquina.",
-  encarregado: "Marca as diárias, a comida do dia e o uso das máquinas. Não mexe em dinheiro (vale e acerto).",
-  operador: "Entra pelo celular e só vê o serviço da máquina: inicia com o horímetro, pausa, continua e finaliza. Não vê valores.",
+  encarregado:
+    "Marca as diárias, a comida do dia e o uso das máquinas, e direciona máquina e operador para a plantação. Não mexe em dinheiro (vale e acerto).",
+  operador:
+    "Entra pelo celular e só vê o serviço da máquina: recebe a ordem do encarregado, inicia com o horímetro, pausa, continua e finaliza. Não vê valores.",
   visualizador: "Só consulta, não altera nada.",
 };
 
 export default async function UsuariosPage() {
   const eu = await exigirUsuario("gerenciarUsuarios");
-  const usuarios = await sql<Usuario[]>`
-    select id, nome, email, papel, ativo from usuarios order by ativo desc, nome`;
+  const [usuarios, fichas] = await Promise.all([
+    sql<(Usuario & { ficha: string | null })[]>`
+      select u.id, u.nome, u.email, u.papel, u.ativo, u.colaborador_id, c.nome as ficha
+      from usuarios u left join colaboradores c on c.id = u.colaborador_id
+      order by u.ativo desc, u.nome`,
+    sql<{ id: string; nome: string; usuario_id: string | null }[]>`
+      select c.id, c.nome, u.id as usuario_id
+      from colaboradores c left join usuarios u on u.colaborador_id = c.id
+      where c.ativo or u.id is not null order by c.nome`,
+  ]);
 
   return (
     <>
@@ -37,6 +47,11 @@ export default async function UsuariosPage() {
                     {u.nome} {u.id === eu.id && <span className="text-xs text-stone-500">(você)</span>}
                   </div>
                   <div className="text-xs text-stone-500">{u.email}</div>
+                  {u.papel === "operador" && u.ativo && (
+                    <div className={cn("text-xs", u.ficha ? "text-stone-500" : "font-medium text-amber-800")}>
+                      {u.ficha ? `Ficha: ${u.ficha}` : "Sem ficha ligada: não recebe as ordens da máquina"}
+                    </div>
+                  )}
                 </div>
                 {!u.ativo && <Etiqueta cor="cinza">Desativado</Etiqueta>}
                 <Etiqueta cor="verde">{NOME_PAPEL[u.papel]}</Etiqueta>
@@ -57,6 +72,13 @@ export default async function UsuariosPage() {
                         </BotaoAcao>
                       ))}
                     </div>
+                    {u.papel === "operador" && (
+                      <LigarFicha
+                        acao={ligarFicha.bind(null, u.id)}
+                        atual={u.colaborador_id}
+                        fichas={fichas.filter((f) => !f.usuario_id || f.usuario_id === u.id)}
+                      />
+                    )}
                     <TrocarSenha acao={redefinirSenha.bind(null, u.id)} />
                     <BotaoAcao
                       acao={alternarAtivo.bind(null, u.id)}
@@ -76,7 +98,7 @@ export default async function UsuariosPage() {
 
       <Cartao>
         <h2 className="mb-3 font-semibold">Novo usuário</h2>
-        <NovoUsuario acao={criarUsuario} oQueCadaUmFaz={O_QUE_CADA_UM_FAZ} />
+        <NovoUsuario acao={criarUsuario} oQueCadaUmFaz={O_QUE_CADA_UM_FAZ} fichas={fichas.filter((f) => !f.usuario_id)} />
       </Cartao>
     </>
   );

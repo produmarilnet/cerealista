@@ -5,7 +5,7 @@ import { Passo } from "@/components/assistente";
 import { Atalhos } from "@/components/atalhos";
 import { EscolherUm } from "@/components/escolher";
 import { AreaTexto, Campo, Rotulo, Selecao } from "@/components/ui";
-import { textoLeitura } from "@/lib/servicos";
+import { SERVICOS_COMUNS, textoLeitura } from "@/lib/servicos";
 
 export type MaquinaLivre = { id: string; nome: string; controle: string; leitura_atual: number; setor_id: string | null };
 
@@ -81,7 +81,7 @@ export function CamposInicio({
         <Rotulo texto="Serviço (opcional)">
           <AreaTexto name="descricao" rows={2} placeholder="Ex.: gradear o talhão 2" />
         </Rotulo>
-        <Atalhos campo="descricao" opcoes={["GRADEAR", "PLANTAR", "PULVERIZAR", "ADUBAR", "PASSAR ROLO", "TRANSPORTE"]} />
+        <Atalhos campo="descricao" opcoes={SERVICOS_COMUNS} />
       </Passo>
 
       <Passo
